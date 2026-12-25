@@ -64,7 +64,11 @@
 - `app/` 폴더가 폰에 설치되는 웹앱이다. `index.html`(게임), `manifest.webmanifest`(이름·아이콘·세로 화면), `sw.js`(오프라인·업데이트), `icons/`.
 - 게임을 고친 뒤 `python3 tools/build_app.py`를 실행하면 `app/index.html`과 `app/sw.js`의 버전이 새로 만들어진다. 온라인이면 다음 실행 때 새 버전이 뜨고, 오프라인이면 저장된 버전으로 바로 열린다. 플레이 중에는 새로고침하지 않는다.
 - 홀드를 잡을 때 짧은 진동(안드로이드 크롬 등 지원 기기만).
-- 시험: `node prototype/test.js`, `node tools/test_sw.js`(서비스 워커 모의 시험).
+- 효과음: ZzFX(MIT)로 소리를 그 자리에서 합성한다(음원 파일 없음). 손발이 홀드에 닿는 순간(동작 80% 지점)에 진동·효과음·초크 가루가 함께 나온다. 오른쪽 위 🔊 버튼으로 끄고 켠다.
+- 플레이 중 화면 꺼짐 방지(지원 브라우저만).
+- 빌드: `python3 tools/build_single.py && python3 tools/build_app.py` (vendor 코드와 game.js를 단일 실행 파일과 app/에 넣는다).
+- 시험: `node prototype/test.js`, `node tools/test_sw.js`(서비스 워커 모의 시험), `node tools/test_sfx.js`(효과음 샘플 검사).
+- 외부 공개 코드와 라이선스: `THIRD_PARTY_LICENSES.md`.
 - 아직 공개 주소에 배포하지 않았다. 설치는 https 주소에서만 된다.
 
 ## 현재 프로토타입 상태

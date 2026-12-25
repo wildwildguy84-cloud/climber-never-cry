@@ -1,7 +1,7 @@
 /* 클라이머 네버 크라이 서비스 워커 — tools/build_app.py가 VERSION을 채워 app/sw.js로 만든다.
    - 게임 화면(index.html)은 네트워크 우선: 온라인이면 실행할 때마다 최신 버전을 받고, 오프라인이면 저장본으로 바로 연다.
    - 아이콘·설치 정보는 캐시 우선. 버전이 바뀌면 옛 캐시는 지운다. */
-const VERSION='8901b153fa7b';
+const VERSION='4c2386a12b0e';
 const CACHE='cnc-'+VERSION;
 const CORE=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png','./icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{

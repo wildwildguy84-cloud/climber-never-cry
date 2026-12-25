@@ -516,6 +516,7 @@ const THEME_NAME={rock:'암벽산',ice:'빙벽',building:'63빌딩'};
 function toast(msg,ms=1800){const t=$('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,ms)}
 function start(){
   const seed=(Date.now()%100000)|0;
+  keepAwake(true);
   map=generateMap(seed,theme);idx=0;saveIdx=0;grip=100;ropes=0;score=0;falls=0;
   crisis=null;ropeOffer=null;ropeAnim=null;drag=null;office=null;fallAnim=null;attempt=null;anim=null;
   pendingCrisisLimb=-1;pendingRope=false;pendingWin=false;particles=[];debris=[];
@@ -570,8 +571,42 @@ function candidates(){
 }
 /* 홀드를 잡는 순간 짧은 진동 (안드로이드 크롬 등 지원 기기만, 아이폰 사파리는 진동 API가 없어 조용히 넘어감) */
 function buzz(ms){try{if(navigator.vibrate&&!buzz.off)navigator.vibrate(ms);}catch(e){}}
+/* 효과음: ZzFX(MIT, Frank Force)로 그 자리에서 소리를 합성한다. 음원 파일 없음.
+   파라미터 순서: 볼륨, 무작위, 주파수, 어택, 서스테인, 릴리즈, 파형, 곡률, 슬라이드, 슬라이드변화,
+   음높이점프, 점프시간, 반복, 노이즈, 변조, 비트크러시, 딜레이, 서스테인볼륨, 디케이, 트레몰로, 필터 */
+const SFX={
+  hand:[.55,.1,95,0,.01,.08,4,2,0,0,0,0,0,6,0,0,0,.6,.02,0,900],      // 손으로 홀드를 탁 잡음 (초크 묻은 손바닥)
+  crimp:[.35,.05,520,0,0,.035,1,1,0,0,0,0,0,0,0,0,0,.5,.01],           // 작은 크림프·포켓: 손끝 딸깍
+  foot:[.4,.1,150,0,0,.05,4,2,0,0,0,0,0,4,0,0,0,.5,.01,0,1400],        // 발 디딤: 고무창 톡
+  ice:[.8,.1,1400,0,0,.06,4,1,0,0,0,0,0,3,0,0,0,.5,.01,0,-900],       // 얼음에 박힘
+  crack:[1,.2,70,.01,.05,.35,4,1,-.5,0,0,0,0,12,0,.2,0,.6,.05,0,700],  // 홀드 부서짐
+  miss:[.4,.1,120,0,.02,.12,2,1,-1,0,0,0,0,1,0,0,0,.5,.03,0,500],      // 너무 멀어 못 닿음
+  fall:[.5,0,900,.02,.25,.5,0,1,-6,0,0,0,0,0,0,0,0,.8,.1],             // 코믹 추락 휘파람
+  save:[.9,0,660,.01,.08,.4,0,1,0,0,220,.08,0,0,0,0,.08,.7,.03],       // 세이브 포인트 차임
+};
+function sfxMuted(){try{return localStorage.getItem('cnc-mute')==='1'}catch(e){return false}}
+function playSfx(name,pitch){
+  if(typeof zzfx!=='function'||sfxMuted()||!SFX[name])return;
+  try{const a=SFX[name].slice();if(pitch)a[2]*=pitch;zzfx(...a);}catch(e){}
+}
+/* 플레이 중 화면 꺼짐 방지 (지원 브라우저만). 다른 앱으로 갔다 오면 다시 요청한다. */
+let wakeLock=null;
+async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wakeLock){wakeLock=await navigator.wakeLock.request('screen');
+  wakeLock.addEventListener('release',()=>{wakeLock=null});}else if(!on&&wakeLock){await wakeLock.release();wakeLock=null;}}catch(e){wakeLock=null}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state==='play')keepAwake(true)});
+function playWinJingle(){[523,659,784,1046].forEach((f,i)=>setTimeout(()=>{
+  if(typeof zzfx==='function'&&!sfxMuted())try{zzfx(.5,0,f,.01,.1,.3,0,1)}catch(e){}},i*120));}
+/* 손발이 홀드에 닿는 순간(동작의 80% 지점): 진동 + 효과음 + 초크 가루.
+   터치 순간이 아니라 실제로 닿을 때 울려야 무게감이 산다. */
+function onPlant(a){
+  const h=a.toHold,hand=isHandLimb(a.limb);
+  buzz(hand?14:9);
+  if(theme==='ice')playSfx('ice',hand?1:1.3);
+  else if(hand&&(h.type==='crimp'||h.type==='pocket'))playSfx('crimp',.9+Math.random()*.2);
+  else playSfx(hand?'hand':'foot',.9+Math.random()*.2);
+  if(typeof chalkPuff==='function'&&theme==='rock'&&hand)chalkPuff(h);
+}
 function moveTo(newIdx,bonus,chosen){
-  buzz(12);
   const limb=chosen.limb,fromBody=bodyLogical();
   const fromHold=limbHolds[limb]?{...limbHolds[limb]}
     :{x:fromBody.x+limbSide(limb)*(isHandLimb(limb)?30:56),y:fromBody.y+(isHandLimb(limb)?-40:64),limb,type:chosen.type,color:chosen.color,rot:0,size:1};
@@ -584,7 +619,7 @@ function moveTo(newIdx,bonus,chosen){
   anim={kind:'limb',t:0,limb,technique,fromHold,toHold:{...limbHolds[limb]},
         fromBody,axisBody,toBody:bodyLogical()};
   score+=10+(bonus||0);
-  if(idx%10===0&&idx>saveIdx){saveIdx=idx;grip=100;toast('🏕️ '+idx+'층 세이브 포인트! 그립 회복')}
+  if(idx%10===0&&idx>saveIdx){saveIdx=idx;grip=100;toast('🏕️ '+idx+'층 세이브 포인트! 그립 회복');setTimeout(()=>playSfx('save'),350);}
   if(idx>=100){pendingWin=true;updateHud();return;}
   if(theme==='building'&&idx%11===5&&!office){
     const kinds=[['📸','직원이 놀라 사진 찍었다! 버텨!'],['👍','직원이 엄지척! 그립 회복'],['☕','직원은 커피 마시며 무심하게 구경 중']];
@@ -638,7 +673,7 @@ function startCrisis(limb){
   const broken=limbHolds[limb];if(!broken)return;
   limbHolds[limb]=null; // 그 사지만 홀드에서 떨어져 매달린다, 나머지 셋은 고정
   crisis={since:time,limb,broken:{...broken}};
-  shake=11;
+  shake=11;playSfx('crack');buzz([30,40,30]);
   spawnDebris(broken.x,broken.y,22);
   burst(sx(broken.x),sy(broken.y),'#ffb84d');
   toast('💥 홀드가 부서졌다! 한 팔로 매달리는 중… 빛나는 홀드를 잡아!',2600);
@@ -659,7 +694,7 @@ function resolveCrisis(hit){
 /* 너무 먼 홀드를 트라이하면: 그 사지만 닿으려다 되돌아오고 그립이 닳는다 */
 function tryUnreachable(hit){
   const cost=gripCostForExcess(hit.excess),limb=idx%4;
-  grip=Math.max(0,grip-cost);shake=7;
+  grip=Math.max(0,grip-cost);shake=7;playSfx('miss');buzz(20);
   attempt={t:0,limb,from:limbHolds[limb]?{...limbHolds[limb]}:{x:bodyLogical().x,y:bodyLogical().y},
            target:{x:hit.x,y:hit.y}};
   burst(hit.sx,hit.sy,'#c9c9c9');
@@ -670,7 +705,7 @@ function startFall(){
   if(state!=='play')return;state='fall';falls++;
   crisis=null;ropeOffer=null;ropeAnim=null;drag=null;attempt=null;anim=null;
   pendingCrisisLimb=-1;pendingRope=false;
-  const b=bodyLogical();fallAnim={t:0,x:b.x,y:b.y};
+  const b=bodyLogical();fallAnim={t:0,x:b.x,y:b.y};playSfx('fall');
 }
 function respawn(){
   idx=saveIdx;grip=100;state='play';fallAnim=null;
@@ -679,7 +714,7 @@ function respawn(){
   toast('💧 네버 크라이. '+saveIdx+'층 세이브부터 다시!');updateHud();
 }
 function win(){
-  state='result';
+  state='result';playWinJingle();
   const best=+store.get('cnc-best')||0;
   store.set('cnc-best',Math.max(best,score));
   $('resultTitle').textContent='🏆 정상!';
@@ -688,6 +723,7 @@ function win(){
 }
 function pointerPos(e){const r=cv.getBoundingClientRect();
   return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+cv.addEventListener('pointerdown',()=>{try{if(typeof zzfxCtx==='function'&&!sfxMuted()){const c=zzfxCtx();if(c.state==='suspended')c.resume();}}catch(e){}},{passive:true});
 cv.addEventListener('pointerdown',e=>{
   if(state!=='play'||ropeAnim)return;
   const p=pointerPos(e);drag={x:p.x,y:p.y,cx:p.x,cy:p.y};
@@ -725,6 +761,11 @@ cv.addEventListener('pointerup',e=>{
   }
   updateHud();
 });
+/* 초크 가루: 손이 홀드에 닿는 순간 흰 가루가 부드럽게 퍼졌다 사라진다 (월드 좌표 → 화면 좌표) */
+function chalkPuff(h){const x=sx(h.x),y=sy(h.y);
+  for(let i=0;i<9;i++){const a=Math.random()*Math.PI*2,v=.3+Math.random()*.9;
+    particles.push({x:x+Math.cos(a)*4,y:y+Math.sin(a)*4,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.35,g:-.004,
+      life:34+Math.random()*16|0,max:50,r:2.5+Math.random()*3.5,grow:.09,color:'255,255,255'});}}
 function burst(x,y,color){for(let i=0;i<6;i++)particles.push({x,y,vx:(Math.random()-.5)*1.8,vy:-Math.random()*1.8,life:30,color})}
 
 /* ---------- rendering ---------- */
@@ -1594,6 +1635,7 @@ function draw(){
     }else if(state!=='menu'){
       if(anim){const dist=anim.kind==='limb'?Math.hypot(anim.toHold.x-anim.fromHold.x,anim.toHold.y-anim.fromHold.y):60;
         anim.t=Math.min(1,anim.t+(anim.kind==='rope'?.011:.0165/(0.85+dist/160))); // 멀수록 천천히, 무겁게
+        if(anim.kind==='limb'&&!anim.planted&&anim.t>=.8){anim.planted=true;onPlant(anim);}
         if(anim.t>=1)finalizeAnim();}
       if(attempt&&state==='play'){attempt.t+=.03;
         if(attempt.t>=1){attempt=null;updateHud();}}
@@ -1601,7 +1643,11 @@ function draw(){
     }
   }
   particles=particles.filter(p=>p.life-->0);
-  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.12;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,5,5);}
+  for(const p of particles){
+    if(p.r){p.x+=p.vx;p.y+=p.vy;p.vx*=.95;p.vy=p.vy*.95+p.g;p.r+=p.grow;
+      ctx.fillStyle='rgba('+p.color+','+(.55*p.life/p.max).toFixed(3)+')';
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();continue;}
+    p.x+=p.vx;p.y+=p.vy;p.vy+=.12;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,5,5);}
   ctx.restore();
   // 완성된 장면만 한 번에 화면으로 (더블버퍼 블릿)
   vctx.setTransform(1,0,0,1,0,0);
@@ -1645,6 +1691,10 @@ $('startBtn').onclick=start;
 }
 $('againBtn').onclick=start;
 $('toMenuBtn').onclick=()=>{$('result').classList.add('hidden');$('menu').classList.remove('hidden');state='menu'};
+/* 소리 켜고 끄기 (기기에 저장). 진동은 그대로 둔다. */
+function syncMute(){const b=$('muteBtn');if(b)b.textContent=sfxMuted()?'🔇':'🔊';}
+if($('muteBtn')){$('muteBtn').onclick=()=>{try{localStorage.setItem('cnc-mute',sfxMuted()?'0':'1')}catch(e){}
+  syncMute();if(!sfxMuted())playSfx('hand');};syncMute();}
 $('menuBtn').onclick=()=>{$('menu').classList.remove('hidden');state='menu';crisis=null;updateHud()};
 if(SPRITE_SRC.idle){$('hero').src=SPRITE_SRC.idle;$('resultHero').src=SPRITE_SRC.idle;}
 const best=+store.get('cnc-best')||0;
