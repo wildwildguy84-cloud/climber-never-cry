@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'prototype/assets/sprites'
 OUT = ROOT / 'prototype/assets/sprites-pixel'
 MOCK = ROOT / 'docs/pixel-mockup'
-SCALE = 0.5           # 도트 해상도: 원본 300px → 150px (게임 화면 캐릭터 크기와 비슷)
+SCALE = 0.57          # 도트 해상도: 원본 300px → 171px. 게임에서 손발이 홀드에 닿는 평균 크기라 1배(정수)로 그대로 그린다
 ALPHA_CUT = 128       # 이 값 이상만 불투명 픽셀, 나머지는 완전 투명 (반투명 0)
 GROUPS = {'skin': 10, 'teal': 7, 'orange': 6, 'hair': 6, 'neutral': 10, 'misc': 5}
 

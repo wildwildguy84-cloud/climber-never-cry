@@ -71,6 +71,12 @@
 - 외부 공개 코드와 라이선스: `THIRD_PARTY_LICENSES.md`.
 - 아직 공개 주소에 배포하지 않았다. 설치는 https 주소에서만 된다.
 
+## 픽셀아트 캐릭터 (2026-12-25)
+
+- 게임 캐릭터는 `prototype/assets/sprites-pixel/`의 픽셀아트 21장을 쓴다(44색 전용 팔레트, 반투명 0, 높이 171px). 원본 붓 그림은 `prototype/assets/sprites/`에 그대로 보존.
+- 1배(정수 배율), 정수 좌표, 최근접 보간으로 그린다. 규칙은 `AGENTS.md`.
+- 다시 만들기: `python3 tools/pixelize.py && python3 tools/check_pixel_rules.py && python3 tools/embed_sprites.py && python3 tools/build_single.py && python3 tools/build_app.py`
+
 ## 현재 프로토타입 상태
 - 암벽 테마에 전신 스프라이트 프레임 적용, 홀드 자유도(후보 4개), 포즈가 잡은 위치대로 달라짐, 움직임 무게감 조정까지 반영된 버전이 `climber-never-cry.html`이다.
 - 로직 테스트(`prototype/test.js`) 통과: 3테마×200시드 길 보장 등.
