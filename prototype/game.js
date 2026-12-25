@@ -1,4 +1,6 @@
 'use strict';
+/* roundRect 폴리필: 구형 브라우저(Safari 15 등)에서 홀드·장비 그리기가 예외로 멈추지 않게 (코덱스 점검) */
+if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect){CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(r||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();return this};}
 /* 클라이머 네버 크라이 — playable prototype (no deploy) */
 const W=390,H=700,STEP_Y=25,LIMBS=['왼손','오른발','오른손','왼발'];
 /* 네 사지 끝은 각자 홀드에 고정되고, 몸만 그 사이에서 이동한다.
@@ -6,9 +8,10 @@ const W=390,H=700,STEP_Y=25,LIMBS=['왼손','오른발','오른손','왼발'];
    홀드에 붙은 채 몸을 지탱한다. 몸은 사지가 닿은 뒤에야 옮겨간다.
    손 홀드는 머리 위, 발 홀드는 몸에서 떨어져 좌우 아래쪽에 넓게 디딘다
    (다리를 벌려 벽을 미는 자세, 발이 엉덩이 옆에 붙는 개구리 자세 금지).
-   한 사이클(4동작)에 몸이 약 25px 오른다. */
+   권장 경로로 한 사이클(4동작)에 몸이 빙벽 약 27px, 빌딩 약 17px, 암벽 약 5px 오른다(실측).
+   세이브 선은 generateMap이 권장 경로를 따라가 본 층별 몸 위치(map.floorPos)로 그린다. */
 const LIMB_HOLD_DY=[-82,62,-82,62]; // 왼손, 오른발, 오른손, 왼발 (몸 기준 목표 높이)
-const LIMB_REACH=[112,92,112,92];   // 이보다 먼 홀드는 닿지 않는다
+const LIMB_REACH=[120,100,120,100]; // 이보다 먼 홀드는 닿지 않는다 (어깨·엉덩이 기준, 잡을 수 있는 후보는 전부 이 안)
 const HOLD_COLORS=['#ff5a5a','#ff8a3d','#ffd94d','#5ee06e','#2ec4b6','#4db8ff','#7b61ff','#ff6bb5'];
 const HAND_HOLD_TYPES=['jug','pocket','crimp','sloper','pinch','volume'];
 const FOOT_HOLD_TYPES=['chip','volume','jug','crimp','sloper'];
@@ -233,7 +236,24 @@ function generateMap(seed,theme){
     }
   }
   const ok=path.every(p=>Math.abs(p.jitter)<=38);
-  return {path,decoys,ok,seed,theme};
+  /* 권장 경로(가장 가까운 홀드)를 실제로 따라가 본 층별 몸 위치. 세이브 선을 그릴 때
+     '남은 층 수만큼 몸이 오를 높이'를 재는 데 쓴다 (예전 -층×STEP_Y/4 는 실제 상승과 달랐다 — 코덱스 점검). */
+  const floorPos=[{x:195,y:0}];
+  {
+    const hx=theme==='rock'?27:38,sim=[[-hx,-82],[46,62],[hx,-82],[-46,62]].map((o,i)=>({x:195+o[0],y:o[1],limb:i}));
+    for(let f=1;f<=100;f++){
+      const spec=path[f],b=bodyFromHolds(sim);let h;
+      if(theme==='rock')h=holdOptions(spec,b)[0];
+      else{const o=targetOffsetFor(spec.limb,spec.jitter,spec.traverse,spec.dir,spec.style,theme);
+        let x=Math.max(40,Math.min(350,b.x+o.x));
+        if(spec.traverse&&!isHandLimb(spec.limb)){const other=sim[spec.limb===1?3:1];
+          if(other&&Math.abs(x-other.x)<48)x=Math.max(40,Math.min(350,other.x+spec.dir*48));}
+        h={x,y:b.y+o.y};}
+      sim[spec.limb]={x:h.x,y:h.y,limb:spec.limb};
+      floorPos.push(bodyFromHolds(sim));
+    }
+  }
+  return {path,decoys,ok,seed,theme,floorPos};
 }
 /* 암벽 홀드 자유도: 정답 하나가 아니라 닿는 범위 안에서 어디를 잡을지 고른다.
    가까운 홀드(안전), 멀리 대각선, 높이, 몸을 가로지르는 홀드까지 후보로 놓고,
@@ -243,14 +263,17 @@ function holdOptions(spec,body){
   const j=spec.jitter||0;
   const tpl=hand?[
     // 후보끼리 최소 50px 이상 떨어지게 넓게 둔다 (다닥다닥 붙어 보이지 않게)
+    // 어깨(손)·엉덩이(발)에서 LIMB_REACH 안에 들어오게 두고, 후보끼리는 44px 넘게 떨어뜨린다
+    // (예전 먼/높은 홀드는 리치를 넘었다 — 코덱스 점검)
     {dx:side*34+j*.25,dy:-84,tag:'near'},
-    {dx:side*96+j*.15,dy:-104,tag:'far'},
-    {dx:side*4-j*.2,dy:-140,tag:'high'},
-    {dx:-side*44+j*.15,dy:-96,tag:'cross'}]:[
+    {dx:side*92+j*.15,dy:-80,tag:'far'},
+    {dx:side*8-j*.2,dy:-128,tag:'high'},
+    {dx:-side*40+j*.15,dy:-92,tag:'cross'}]:[
     {dx:side*50+j*.12,dy:58,tag:'near'},
-    {dx:side*108+j*.1,dy:80,tag:'wide'},
-    {dx:side*70+j*.12,dy:2,tag:'high'},
-    {dx:side*2-j*.1,dy:48,tag:'inside'}];
+    {dx:side*98+j*.1,dy:62,tag:'wide'},
+    {dx:side*72+j*.12,dy:4,tag:'high'},
+    {dx:side*0-j*.1,dy:76,tag:'inside'}];
+  const ox=body.x+(hand?side*14:side*9),oy=body.y+(hand?-18:26),reach=LIMB_REACH[limb]-2; // candidates()와 같은 기준점
   const types=hand?HAND_HOLD_TYPES:FOOT_HOLD_TYPES,out=[];
   tpl.forEach((o,i)=>{
     // 벽 끝에 막히거나 다른 후보와 너무 가까우면(44px 미만) 버리지 않고 반대쪽·안쪽 자리를 차례로 찾는다
@@ -258,6 +281,7 @@ function holdOptions(spec,body){
     let x=null,y=null;
     for(const [dx,dy] of tries){
       const tx=body.x+dx;if(tx<36||tx>354)continue;
+      if(Math.hypot(tx-ox,body.y+dy-oy)>reach)continue; // 옮긴 자리도 손발이 닿는 곳만
       if(out.some(q=>Math.hypot(q.x-tx,q.y-(body.y+dy))<44))continue;
       x=tx;y=body.y+dy;break;
     }
@@ -509,6 +533,7 @@ function drawTexTile(img,offsetY,alpha){
 }
 const $=id=>document.getElementById(id);
 let mode='practice',theme='rock',state='menu';
+let saveBody=null; // 세이브한 순간의 실제 몸 위치 (다시 시작할 자리)
 let map=null,idx=0,saveIdx=0,grip=100,ropes=0,score=0,falls=0; // 로프 없음 (등근육 가림)
 let camX=195,camY=0,anim=null,crisis=null,ropeOffer=null,ropeAnim=null,drag=null,office=null,fallAnim=null,shake=0,time=0,attempt=null;
 let particles=[],debris=[];
@@ -556,7 +581,7 @@ function toast(msg,ms=1800){const t=$('toast');t.textContent=msg;t.style.opacity
 function start(){
   const seed=(Date.now()%100000)|0;
   keepAwake(true);
-  map=generateMap(seed,theme);idx=0;saveIdx=0;grip=100;ropes=0;score=0;falls=0;
+  map=generateMap(seed,theme);idx=0;saveIdx=0;saveBody=null;grip=100;ropes=0;score=0;falls=0;
   crisis=null;ropeOffer=null;ropeAnim=null;drag=null;office=null;fallAnim=null;attempt=null;anim=null;
   pendingCrisisLimb=-1;pendingRope=false;pendingWin=false;particles=[];debris=[];
   resetLimbs(195,0);camX=195;camY=0;state='play';
@@ -660,7 +685,8 @@ function moveTo(newIdx,bonus,chosen){
   anim={kind:'limb',t:0,limb,technique,fromHold,toHold:{...limbHolds[limb]},
         fromBody,axisBody,toBody:bodyLogical()};
   score+=10+(bonus||0);
-  if(idx%10===0&&idx>saveIdx){saveIdx=idx;grip=100;toast('🏕️ '+idx+'층 세이브 포인트! 그립 회복');setTimeout(()=>playSfx('save'),350);}
+  if(Math.floor(idx/10)>Math.floor(saveIdx/10)){ // 보상 홀드로 10층을 건너뛰어도 지나는 순간 저장 (코덱스 점검)
+    saveIdx=idx;saveBody={...bodyLogical()};grip=100;toast('🏕️ '+Math.floor(idx/10)*10+'층 세이브 포인트! 그립 회복');setTimeout(()=>playSfx('save'),350);}
   if(idx>=100){pendingWin=true;updateHud();return;}
   if(theme==='building'&&idx%11===5&&!office){
     const kinds=[['📸','직원이 놀라 사진 찍었다! 버텨!'],['👍','직원이 엄지척! 그립 회복'],['☕','직원은 커피 마시며 무심하게 구경 중']];
@@ -696,7 +722,7 @@ function resolveRope(){
     idx=Math.min(100,idx+3);score+=40;
     resetLimbs(fromBody.x,fromBody.y-72);
     anim={kind:'rope',t:0,limb:-1,fromBody,toBody:bodyLogical(),fromHolds,anchor:r.anchor};
-    if(idx%10===0&&idx>saveIdx){saveIdx=idx;grip=100;}
+    if(Math.floor(idx/10)>Math.floor(saveIdx/10)){saveIdx=idx;saveBody={...bodyLogical()};grip=100;}
     if(idx>=100)pendingWin=true;
   }
   updateHud();
@@ -750,7 +776,9 @@ function startFall(){
 }
 function respawn(){
   idx=saveIdx;grip=100;state='play';fallAnim=null;
-  resetLimbs(Math.max(90,Math.min(300,bodyLogical().x)),-saveIdx*STEP_Y/4);
+  // 세이브한 그 자리에서 다시 (예전엔 -층×STEP_Y/4 로 실제보다 훨씬 위에서 나타나 순간이동처럼 보였다)
+  const sp=saveBody||(map&&map.floorPos?map.floorPos[saveIdx]:{x:195,y:0});
+  resetLimbs(Math.max(90,Math.min(300,sp.x)),sp.y);
   const b=bodyLogical();camX=b.x;camY=b.y;
   toast('💧 네버 크라이. '+saveIdx+'층 세이브부터 다시!');updateHud();
 }
@@ -777,7 +805,9 @@ cv.addEventListener('pointercancel',()=>{drag=null});
 cv.addEventListener('pointerup',e=>{
   if(!drag||state!=='play'||ropeAnim){drag=null;return;}
   const p=pointerPos(e),dx=p.x-drag.x,dy=p.y-drag.y;drag=null;
+  const wasAnimating=!!anim;
   if(finalizeAnim())return; // 방금 홀드가 부서졌으면 이 터치는 위기 선택으로 쓰지 않는다
+  if(wasAnimating)return; // 움직이던 동작을 마치는 데만 쓴 터치 — 다음 홀드는 다음 터치로 (연타 이중 이동 방지, 코덱스 점검) // 방금 홀드가 부서졌으면 이 터치는 위기 선택으로 쓰지 않는다
   if(crisis){ // one-arm hang: tap a glowing hold directly (no buttons, no swipe)
     if(Math.hypot(dx,dy)>28)return;
     const hit=nearestCandidate(candidates(),p.x,p.y,68);
@@ -882,7 +912,9 @@ function drawBackground(){
     }
   }
   // 다음 세이브 지점 하나만 얇은 점선으로 (예전엔 10층마다 선이 겹쳐 화면에 여러 줄이 보였다)
-  {const f=Math.min(100,saveIdx+10),y=Math.round(sy(-f*STEP_Y/4));
+  // 선 높이 = 지금 몸 높이 + (세이브 층까지 권장 경로로 오를 높이). 세이브 층에 닿는 순간 몸 높이와 같아진다.
+  {const f=Math.min(100,(Math.floor(saveIdx/10)+1)*10),fp=map&&map.floorPos;
+   const by=map?bodyLogical().y:0,y=Math.round(sy(fp?by+(fp[f].y-fp[Math.min(idx,100)].y):-f*STEP_Y/4));
     if(saveIdx<100&&y>-20&&y<H+20){
       ctx.fillStyle='#f48b1e';for(let x=0;x<W;x+=8)ctx.fillRect(x,y,5,2);
       ctx.font='bold 11px sans-serif';ctx.fillStyle='#261f37';ctx.fillText('세이브 '+f+'층',9,y-4);

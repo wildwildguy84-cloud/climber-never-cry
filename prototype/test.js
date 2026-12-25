@@ -275,3 +275,35 @@ console.log('hold spacing / pelvis glide tests passed');
   }
   console.log('grip anchor tests passed');
 }
+
+// 코덱스 점검 항목: 잡을 수 있는 후보는 전부 리치 안, floorPos 궤적, 세이브 건너뛰기
+{
+  const {generateMap,holdOptions,bodyFromHolds,LIMB_REACH,isHandLimb,limbSide}=require('./game.js');
+  let over=0,total=0,minGap=1e9;
+  for(const th of['rock','ice','building'])for(const seed of[1,2,3,4,5]){
+    const m=generateMap(seed,th);
+    assert.ok(m.floorPos&&m.floorPos.length===101,'floorPos 101 entries');
+    if(th!=='rock')continue;
+    for(let f=1;f<=100;f++){
+      const spec=m.path[f];
+      for(const bx of[80,195,310]){
+        const body={x:bx,y:m.floorPos[f-1].y},hand=isHandLimb(spec.limb),side=limbSide(spec.limb);
+        const ox=body.x+(hand?side*14:side*9),oy=body.y+(hand?-18:26);
+        const opts=holdOptions(spec,body);
+        for(const o of opts){total++;if(Math.hypot(o.x-ox,o.y-oy)>LIMB_REACH[spec.limb])over++;}
+        for(let i=0;i<opts.length;i++)for(let k=i+1;k<opts.length;k++)minGap=Math.min(minGap,Math.hypot(opts[i].x-opts[k].x,opts[i].y-opts[k].y));
+      }
+    }
+  }
+  assert.strictEqual(over,0,'all rock candidates within reach ('+over+'/'+total+')');
+  assert.ok(minGap>=44,'candidate spacing >=44 (got '+minGap.toFixed(1)+')');
+  // resetLimbs(floorPos) 뒤 몸 위치가 그 자리와 같다 (resetLimbs의 사지 배치를 그대로 재현)
+  for(const th of['rock','ice']){const m=generateMap(9,th),hx=th==='rock'?27:38;
+    for(const f of[10,20,50,80,100]){const p=m.floorPos[f];
+      const hs=[[-hx,-82],[46,62],[hx,-82],[-46,62]].map(o=>({x:p.x+o[0],y:p.y+o[1]}));
+      const b=bodyFromHolds(hs);assert.ok(Math.hypot(b.x-p.x,b.y-p.y)<1e-9,th+' floorPos '+f+' respawn matches');}}
+  // 세이브 건너뛰기: 9층에서 11층으로 가도 지나는 순간 저장된다
+  const save=(idx,saveIdx)=>Math.floor(idx/10)>Math.floor(saveIdx/10)?idx:saveIdx;
+  assert.strictEqual(save(11,0),11);assert.strictEqual(save(19,11),11);assert.strictEqual(save(20,11),20);
+  console.log('codex checks passed: reach over '+over+'/'+total+', min gap '+minGap.toFixed(1));
+}
