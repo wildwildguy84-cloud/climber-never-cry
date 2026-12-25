@@ -243,7 +243,7 @@ const W=390,H=700,STEP_Y=25,LIMBS=['왼손','오른발','오른손','왼발'];
    홀드에 붙은 채 몸을 지탱한다. 몸은 사지가 닿은 뒤에야 옮겨간다.
    손 홀드는 머리 위, 발 홀드는 몸에서 떨어져 좌우 아래쪽에 넓게 디딘다
    (다리를 벌려 벽을 미는 자세, 발이 엉덩이 옆에 붙는 개구리 자세 금지).
-   권장 경로로 한 사이클(4동작)에 몸이 빙벽 약 27px, 빌딩 약 17px, 암벽 약 5px 오른다(실측).
+   권장 경로로 한 사이클(4동작)에 몸이 빙벽 약 27px, 빌딩 약 17px, 암벽 약 25px 오른다(실측).
    세이브 선은 generateMap이 권장 경로를 따라가 본 층별 몸 위치(map.floorPos)로 그린다. */
 const LIMB_HOLD_DY=[-82,62,-82,62]; // 왼손, 오른발, 오른손, 왼발 (몸 기준 목표 높이)
 const LIMB_REACH=[120,100,120,100]; // 이보다 먼 홀드는 닿지 않는다 (어깨·엉덩이 기준, 잡을 수 있는 후보는 전부 이 안)
@@ -500,14 +500,15 @@ function holdOptions(spec,body){
     // 후보끼리 최소 50px 이상 떨어지게 넓게 둔다 (다닥다닥 붙어 보이지 않게)
     // 어깨(손)·엉덩이(발)에서 LIMB_REACH 안에 들어오게 두고, 후보끼리는 44px 넘게 떨어뜨린다
     // (예전 먼/높은 홀드는 리치를 넘었다 — 코덱스 점검)
-    {dx:side*34+j*.25,dy:-84,tag:'near'},
-    {dx:side*92+j*.15,dy:-80,tag:'far'},
-    {dx:side*8-j*.2,dy:-128,tag:'high'},
-    {dx:-side*40+j*.15,dy:-92,tag:'cross'}]:[
-    {dx:side*50+j*.12,dy:58,tag:'near'},
-    {dx:side*98+j*.1,dy:62,tag:'wide'},
-    {dx:side*72+j*.12,dy:4,tag:'high'},
-    {dx:side*0-j*.1,dy:76,tag:'inside'}];
+    // 모든 후보를 13px 위로: 권장 경로로 4번 잡을 때 몸이 약 25px 오른다 (예전엔 약 5px라 벽이 거의 안 움직였다)
+    {dx:side*34+j*.25,dy:-97,tag:'near'},
+    {dx:side*92+j*.15,dy:-93,tag:'far'},
+    {dx:side*8-j*.2,dy:-134,tag:'high'},
+    {dx:-side*40+j*.15,dy:-105,tag:'cross'}]:[
+    {dx:side*50+j*.12,dy:45,tag:'near'},
+    {dx:side*98+j*.1,dy:49,tag:'wide'},
+    {dx:side*72+j*.12,dy:-9,tag:'high'},
+    {dx:side*0-j*.1,dy:63,tag:'inside'}];
   const ox=body.x+(hand?side*14:side*9),oy=body.y+(hand?-18:26),reach=LIMB_REACH[limb]-2; // candidates()와 같은 기준점
   const types=hand?HAND_HOLD_TYPES:FOOT_HOLD_TYPES,out=[];
   tpl.forEach((o,i)=>{
@@ -662,7 +663,7 @@ function smoothFit(prev,f,dt,switched,prevPel,newPel){
   const settling=Math.abs(sy-f.sy)/f.sy>.01||Math.abs(sx-f.sx)/f.sx>.01||Math.hypot(px-tgtX,py-tgtY)>.6;
   return settling?{...r,settling,pel:np}:{...f,settling:false};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={spriteAnchorsPx,generateMap,nearestCandidate,mulberry32,swipeAim,isRopeSwipe,STEP_Y,LIMBS,LIMB_HOLD_DY,LIMB_REACH,HOLD_TYPES,HOLD_COLORS,isHandLimb,limbSide,targetOffsetFor,bodyFromHolds,animHoldPos,animBodyPos,gripCostForExcess,hash2,TECHNIQUE_NAME,classifyTechnique,supportWeights,solvePose,bendLevel,angleAt,ropeShoulderPos,ropeTugOffset,ropeClimbHands,SPRITE_META,selectRockFrame,fitSprite,holdOptions,idleFrameFor,smoothFit,pelvisPx,SPRITE_PELVIS};;}
+if(typeof module!=='undefined'&&module.exports){module.exports={fitSprite,spriteAnchorsPx,generateMap,nearestCandidate,mulberry32,swipeAim,isRopeSwipe,STEP_Y,LIMBS,LIMB_HOLD_DY,LIMB_REACH,HOLD_TYPES,HOLD_COLORS,isHandLimb,limbSide,targetOffsetFor,bodyFromHolds,animHoldPos,animBodyPos,gripCostForExcess,hash2,TECHNIQUE_NAME,classifyTechnique,supportWeights,solvePose,bendLevel,angleAt,ropeShoulderPos,ropeTugOffset,ropeClimbHands,SPRITE_META,selectRockFrame,fitSprite,holdOptions,idleFrameFor,smoothFit,pelvisPx,SPRITE_PELVIS};;}
 
 if(typeof document!=='undefined'){
 const cv=document.getElementById('game'),vctx=cv.getContext('2d');
@@ -795,6 +796,9 @@ function targetFor(f){
 }
 function finalizeAnim(){
   if(!anim)return false;
+  // 손발에 붙여 그리던 홀드 자리를 그대로 확정한다. 그림(고정 크기 픽셀 캐릭터)과 홀드 배치가
+  // 같아져 다음 동작에서 홀드가 손으로 끌려오는 거리가 줄어든다. 아직 닿지 않은 사지는 그대로 둔다.
+  if(typeof commitGrips==='function')commitGrips(anim);
   anim=null;
   if(pendingWin){pendingWin=false;win();return false;}
   if(pendingCrisisLimb>=0){const l=pendingCrisisLimb;pendingCrisisLimb=-1;startCrisis(l);return true;}
@@ -1323,6 +1327,12 @@ function drawHold(c){
 function gripAt(i){ // 이번 프레임에 i번 사지가 홀드를 잡은 화면 위치 (로프로 오르는 중엔 쓰지 않는다)
   if(!rockPlace||rockPlace.frame!==drawFrame||!rockPlace.grip||(anim&&anim.kind!=='limb'))return null;
   return rockPlace.grip[i];
+}
+function commitGrips(a){
+  if(theme!=='rock'||!a||a.kind!=='limb'||!rockPlace||!rockPlace.grip||!rockPlace.cam)return;
+  for(let i=0;i<4;i++){const g=rockPlace.grip[i],h=limbHolds[i];
+    if(!g||!h||(i===a.limb&&a.t<.8))continue;
+    h.x=g.x+rockPlace.cam.x-W/2;h.y=g.y+rockPlace.cam.y-H*0.62;}
 }
 function gripWorld(i){const g=gripAt(i);return g?{x:g.x+camX-W/2,y:g.y+camY-H*0.62}:null}
 function drawLimbHolds(visual){

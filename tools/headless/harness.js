@@ -19,7 +19,7 @@ ctx.globalThis=ctx;vm.createContext(ctx);
 let code=fs.readFileSync(SRC,'utf8');
 code=code.replace('requestAnimationFrame(loop);\n\n/* menu wiring */',`requestAnimationFrame(loop);
 globalThis.__G={candidates,sx,sy,start,get state(){return state},get anim(){return anim},get limbHolds(){return limbHolds},
- get rockPlace(){return rockPlace},get idx(){return idx},get crisis(){return crisis},set theme(v){theme=v},get camY(){return camY},startCrisis,get saveIdx(){return saveIdx},get bodyY(){return bodyLogical().y},get map(){return map},respawn};
+ get rockPlace(){return rockPlace},get idx(){return idx},get crisis(){return crisis},set theme(v){theme=v},get camY(){return camY},startCrisis,get saveIdx(){return saveIdx},get bodyY(){return bodyLogical().y},get map(){return map},respawn,gripAt:i=>rockPlace&&rockPlace.grip?rockPlace.grip[i]:null};
 /* menu wiring */`);
 if(!code.includes('globalThis.__G'))throw new Error('hook failed');
 vm.runInContext(code,ctx,{filename:'game.js'});
