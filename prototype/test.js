@@ -241,3 +241,24 @@ const {smoothFit}=require('./game.js');
   assert.strictEqual(same.sy,.9,'no smoothing while the same frame plays');
 }
 console.log('flip / size-jump tests passed');
+
+// 홀드 간격: 후보끼리 44px 이상 떨어진다 (다닥다닥 방지)
+{
+  const {holdOptions,smoothFit,pelvisPx}=require('./game.js');
+  let minD=1e9;
+  for(let f=1;f<80;f++)for(const limb of [0,1,2,3])for(const j of [-30,-10,0,10,30])for(const bx of [80,195,310]){
+    const o=holdOptions({floor:f,limb,jitter:j},{x:bx,y:0});
+    assert.ok(o.length>=3,'still >=3 options');
+    for(let a=0;a<o.length;a++)for(let b=a+1;b<o.length;b++)minD=Math.min(minD,Math.hypot(o[a].x-o[b].x,o[a].y-o[b].y));
+  }
+  assert.ok(minD>=44,'candidate holds spaced: '+minD.toFixed(1));
+  // 프레임이 바뀌는 순간 골반이 제자리에서 출발한다 (몸 순간이동 = 깜박임 방지)
+  const prev={sx:.6,sy:.6,tx:100,ty:200},target={sx:.62,sy:.6,tx:120,ty:190};
+  const pp=pelvisPx('arm7',true),np=pelvisPx('stem',false);
+  const r=smoothFit(prev,target,16.7,true,pp,np);
+  const oldP=[prev.tx+prev.sx*pp.x,prev.ty+prev.sy*pp.y],newP=[r.tx+r.sx*np.x,r.ty+r.sy*np.y];
+  const tgtP=[target.tx+target.sx*np.x,target.ty+target.sy*np.y];
+  const step=Math.hypot(newP[0]-oldP[0],newP[1]-oldP[1]),total=Math.hypot(tgtP[0]-oldP[0],tgtP[1]-oldP[1]);
+  assert.ok(step<total*.2,'pelvis glides, not teleports: '+step.toFixed(1)+' of '+total.toFixed(1));
+}
+console.log('hold spacing / pelvis glide tests passed');
