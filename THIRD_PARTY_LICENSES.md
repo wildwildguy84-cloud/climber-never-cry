@@ -33,3 +33,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## @napi-rs/canvas (개발용 도구, 게임 파일에는 들어가지 않음)
+- 용도: `tools/headless/` 에서 브라우저 없이 게임 화면을 PNG로 찍어 손발이 홀드에 닿는지 확인
+- 출처: https://github.com/Brooooooklyn/canvas · npm `@napi-rs/canvas`
+- 라이선스: MIT

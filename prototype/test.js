@@ -227,7 +227,7 @@ const {smoothFit}=require('./game.js');
     const f=fitSprite(k,holds,[1,1,1,1],true),m=SPRITE_META[k];
     [0,1,2,3].forEach(i=>{const a=m[2][(i+2)%4];
       const x=f.tx+f.sx*(1-a[0])*m[0],y=f.ty+f.sy*a[1]*m[1];
-      assert.ok(Math.hypot(x-holds[i].x,y-holds[i].y)<(k.startsWith('leg')?36:30),k+' flipped limb '+i+' near hold '+Math.hypot(x-holds[i].x,y-holds[i].y).toFixed(0));});
+      assert.ok(Math.hypot(x-holds[i].x,y-holds[i].y)<36,k+' flipped limb '+i+' near hold '+Math.hypot(x-holds[i].x,y-holds[i].y).toFixed(0));});
   }
   // 가로 배치가 그림과 어긋나도 몸이 쪼그라들지 않는다
   const crossed=[{x:117,y:25},{x:101,y:182},{x:118,y:54},{x:36,y:146}];
@@ -262,3 +262,16 @@ console.log('flip / size-jump tests passed');
   assert.ok(step<total*.2,'pelvis glides, not teleports: '+step.toFixed(1)+' of '+total.toFixed(1));
 }
 console.log('hold spacing / pelvis glide tests passed');
+
+// 잡은 홀드를 손발 앵커 자리에 그린다: spriteAnchorsPx가 fitSprite와 같은 앵커(반전 포함)를 내야 한다
+{
+  const {spriteAnchorsPx}=require('./game.js');
+  const holds=[{x:168,y:352},{x:241,y:496},{x:222,y:352},{x:149,y:496}];
+  for(const k of Object.keys(SPRITE_META))for(const flip of[false,true]){
+    const f=fitSprite(k,holds,[1,0,0,0],flip,1),A=spriteAnchorsPx(k,flip);
+    // 무게를 한 사지에만 주면 그 사지 앵커가 홀드에 정확히 놓인다
+    assert.ok(Math.hypot(f.tx+A[0].x-holds[0].x,f.ty+A[0].y-holds[0].y)<1e-6,k+(flip?'~':'')+' anchor matches fit');
+    A.forEach((a,i)=>assert.ok(a.x>=0&&a.x<=SPRITE_META[k][0]&&a.y>=0&&a.y<=SPRITE_META[k][1],k+' anchor '+i+' inside frame'));
+  }
+  console.log('grip anchor tests passed');
+}

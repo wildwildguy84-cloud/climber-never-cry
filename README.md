@@ -92,3 +92,9 @@
 - 실행 파일: `~/workspace/your_files/climber-never-cry.html`
 - 프로토타입: `~/workspace/climber-never-cry-prototype/`
 - 샘플·시트: `~/workspace/climber-never-cry-samples/`, `~/workspace/climbing-game-sample-20261225/`
+
+### 픽셀 홀드·벽 (암벽 테마)
+- `python3 tools/pixel_holds.py` → `prototype/assets/holds-pixel/` (홀드 7종×8색, 은색 테두리판, 바위 벽 타일, 별빛 4단계). 기존 팔레트 44색 안의 색만 쓴다.
+- `python3 tools/embed_pixel_assets.py` 로 게임에 넣고 `python3 tools/check_pixel_rules.py prototype/assets/holds-pixel` 로 검사한다.
+- 잡고 있는 홀드는 캐릭터 손바닥·발끝 앵커 바로 밑에 그린다(고정 배율 픽셀 캐릭터가 허공을 잡지 않게). 앵커는 픽셀 그림에서 다시 잰 값이다.
+- 화면 확인: `tools/headless/` (개발용, MIT `@napi-rs/canvas`).

@@ -1,0 +1,6 @@
+{
+  "name": "cnc-headless-shots",
+  "private": true,
+  "description": "브라우저 없이 game.js 실제 그리기 코드를 돌려 잡는 순간을 PNG로 찍는다 (개발용, 게임에는 들어가지 않음)",
+  "devDependencies": { "@napi-rs/canvas": "^0.1.0" }
+}
