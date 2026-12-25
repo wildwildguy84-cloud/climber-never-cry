@@ -213,3 +213,31 @@ assert.strictEqual(idleFrameFor([{x:185,y:352},{x:225,y:496},{x:205,y:352},{x:16
 assert.strictEqual(idleFrameFor([{x:232,y:354},{x:241,y:496},{x:222,y:352},{x:149,y:496}],B).k,'cross');
 assert.strictEqual(idleFrameFor([{x:168,y:352},{x:255,y:448},{x:222,y:352},{x:149,y:496}],B).k,'heel');
 console.log('hold freedom / idle pose tests passed');
+
+// 좌우 반전 프레임도 지지 손발이 홀드에 붙는다 (반전 시 사지 순서가 바뀌어 크기가 튀던 문제)
+const {smoothFit}=require('./game.js');
+{
+  const holds=[{x:168,y:352},{x:241,y:496},{x:222,y:352},{x:149,y:496}];
+  for(const k of Object.keys(SPRITE_META)){ if(k==='fall')continue;
+    const a=fitSprite(k,holds,[1,1,1,1],false),b=fitSprite(k,holds,[1,1,1,1],true);
+    const ha=a.sy*SPRITE_META[k][1],hb=b.sy*SPRITE_META[k][1];
+    assert.ok(Math.abs(ha-hb)/ha<0.02,k+' flipped frame same size: '+ha.toFixed(0)+' vs '+hb.toFixed(0));
+  }
+  for(const k of ['arm4','leg3','heel']){
+    const f=fitSprite(k,holds,[1,1,1,1],true),m=SPRITE_META[k];
+    [0,1,2,3].forEach(i=>{const a=m[2][(i+2)%4];
+      const x=f.tx+f.sx*(1-a[0])*m[0],y=f.ty+f.sy*a[1]*m[1];
+      assert.ok(Math.hypot(x-holds[i].x,y-holds[i].y)<(k.startsWith('leg')?36:30),k+' flipped limb '+i+' near hold '+Math.hypot(x-holds[i].x,y-holds[i].y).toFixed(0));});
+  }
+  // 가로 배치가 그림과 어긋나도 몸이 쪼그라들지 않는다
+  const crossed=[{x:117,y:25},{x:101,y:182},{x:118,y:54},{x:36,y:146}];
+  const c=fitSprite('cross',crossed,[1,1,1,1],false);
+  assert.ok(c.sy*300>100,'crossed holds keep body size: '+(c.sy*300).toFixed(0));
+  // 프레임 전환 직후 크기는 한 프레임에 6% 넘게 바뀌지 않고, 곧 목표에 닿는다
+  let s={sx:.6,sy:.6,tx:0,ty:0},target={sx:.9,sy:.9,tx:40,ty:10},n=0;
+  while(n<200){const r=smoothFit(s,target,16.7,true);assert.ok(r.sy/s.sy<=1.0601,'size step capped');s=r;n++;if(!r.settling)break;}
+  assert.ok(n<40&&s.sy===.9,'settles onto target in '+n+' frames');
+  const same=smoothFit({sx:.5,sy:.5,tx:0,ty:0},target,16.7,false);
+  assert.strictEqual(same.sy,.9,'no smoothing while the same frame plays');
+}
+console.log('flip / size-jump tests passed');

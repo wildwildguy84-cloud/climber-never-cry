@@ -4,7 +4,7 @@
 <title>클라이머 네버 크라이</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#14101f;font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:#14101f;font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #wrap{position:relative;width:min(100vw,calc(100dvh*390/700));height:min(100dvh,calc(100vw*700/390));margin:auto;background:#87b5d6}
 canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
 #hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:10px 12px;color:#fff;text-shadow:2px 2px 0 #0008;pointer-events:none;font-size:12px;line-height:1.15}
@@ -420,7 +420,11 @@ function selectRockFrame(o){
    지지 사지 가중치 1, 움직이는 사지는 낮게 — 닿기 전엔 몸이 흔들리지 않는다.
    종횡비 왜곡은 12% 이내로만 — 그 이상 늘리면 눌려 보인다. */
 function fitSprite(key,holds,weights,flip){
-  const m=SPRITE_META[key],A=m[2].map(a=>({x:(flip?1-a[0]:a[0])*m[0],y:a[1]*m[1]}));
+  // 좌우 반전 프레임은 그림 속 왼쪽/오른쪽 사지가 서로 바뀐다. 앵커를 거울상으로만 옮기고
+  // 사지 순서를 그대로 두면 왼손 앵커가 오른쪽에 놓여 맞춤이 뒤집히고, 캐릭터가 순간적으로
+  // 아주 작아지거나 커졌다(프레임 전환 크기 튐). 반전 시 왼손↔오른손, 오른발↔왼발 앵커를 바꾼다.
+  const m=SPRITE_META[key],A=[0,1,2,3].map(i=>{const a=m[2][flip?(i+2)%4:i];
+    return{x:(flip?1-a[0]:a[0])*m[0],y:a[1]*m[1]};});
   const solve=ax=>{
     const sw=weights.reduce((s,w)=>s+w,0)||1;
     const ma=A.reduce((s,a,i)=>s+weights[i]*a[ax],0)/sw;
@@ -432,7 +436,9 @@ function fitSprite(key,holds,weights,flip){
   // 종횡비 정상화: 가로를 늘려 맞추면 위아래로 눌린 느낌이 된다(다리 프레임은 1.6배까지 늘어나 있었다).
   // 왜곡 상한 12% 안에서만 맞추고, 크기는 두 축 해의 기하평균으로 면적을 유지한다.
   const rx=solve('x'),ry=solve('y');
-  const sc=Math.sqrt(Math.max(.01,rx)*Math.max(.01,ry));
+  // 손은 항상 발 위에 있어 세로 해(ry)는 안정적이지만, 손을 가로질러 잡는 순간처럼 가로 배치가
+  // 그림과 어긋나면 가로 해(rx)가 0 가까이 떨어져 몸 전체가 쪼그라들었다. 크기는 세로 해의 ±15% 안에 묶는다.
+  const sc=Math.min(ry*1.15,Math.max(ry*.85,Math.sqrt(Math.max(.01,rx)*Math.max(.01,ry))));
   const ratio=Math.max(1/1.12,Math.min(1.12,rx/Math.max(.01,ry))); // 왜곡 상한 12% (기존 다리 60%)
   const sx=sc*Math.sqrt(ratio),sy=sc/Math.sqrt(ratio);
   const sw=weights.reduce((s,w)=>s+w,0)||1;
@@ -440,7 +446,20 @@ function fitSprite(key,holds,weights,flip){
   const ty=holds.reduce((s,h,i)=>s+weights[i]*(h.y-sy*A[i].y),0)/sw;
   return{sx,sy,tx,ty};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={generateMap,nearestCandidate,mulberry32,swipeAim,isRopeSwipe,STEP_Y,LIMBS,LIMB_HOLD_DY,LIMB_REACH,HOLD_TYPES,HOLD_COLORS,isHandLimb,limbSide,targetOffsetFor,bodyFromHolds,animHoldPos,animBodyPos,gripCostForExcess,hash2,TECHNIQUE_NAME,classifyTechnique,supportWeights,solvePose,bendLevel,angleAt,ropeShoulderPos,ropeTugOffset,ropeClimbHands,SPRITE_META,selectRockFrame,fitSprite,holdOptions,idleFrameFor};;}
+/* 프레임이 바뀌는 순간 크기·위치가 한 번에 튀지 않게, 화면에 그리는 변환을 짧게(약 90ms) 이어 준다.
+   크기는 직전 값의 ±6%/프레임까지만 바뀌고, 위치는 같은 비율로 따라간다. 동작 자체(앵커 맞춤)는 그대로다. */
+function smoothFit(prev,f,dt,switched){
+  if(!prev)return{...f};
+  const k=switched?Math.min(1,dt/90):1; // 프레임 전환 직후에만 보간
+  const lerp=(a,b)=>a+(b-a)*k;
+  const lim=(a,b)=>Math.max(a*.94,Math.min(a*1.06,b));
+  const sx=lim(prev.sx,lerp(prev.sx,f.sx)),sy=lim(prev.sy,lerp(prev.sy,f.sy));
+  const tx=lerp(prev.tx,f.tx),ty=lerp(prev.ty,f.ty);
+  // 목표에 거의 닿으면(크기 1%, 위치 0.6px 이내) 보간을 끝내 손발이 홀드에서 밀리지 않게 한다
+  const settling=switched&&(Math.abs(sy-f.sy)/f.sy>.01||Math.abs(sx-f.sx)/f.sx>.01||Math.hypot(tx-f.tx,ty-f.ty)>.6);
+  return settling?{sx,sy,tx,ty,settling}:{...f,settling:false};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={generateMap,nearestCandidate,mulberry32,swipeAim,isRopeSwipe,STEP_Y,LIMBS,LIMB_HOLD_DY,LIMB_REACH,HOLD_TYPES,HOLD_COLORS,isHandLimb,limbSide,targetOffsetFor,bodyFromHolds,animHoldPos,animBodyPos,gripCostForExcess,hash2,TECHNIQUE_NAME,classifyTechnique,supportWeights,solvePose,bendLevel,angleAt,ropeShoulderPos,ropeTugOffset,ropeClimbHands,SPRITE_META,selectRockFrame,fitSprite,holdOptions,idleFrameFor,smoothFit};;}
 
 if(typeof document!=='undefined'){
 const cv=document.getElementById('game'),vctx=cv.getContext('2d');
@@ -514,6 +533,7 @@ function spriteReady(k){return !!SPRITE_DECODED[k]}
 /* 마지막으로 실제로 그린 프레임. 새 프레임이 아직 디코딩 전이면 이걸 계속 그려
    빈 프레임/도형 폴백으로 깜빡이지 않게 한다. */
 let lastRockSel=null,lastRockSwitchAt=0;
+let lastFit=null,lastFitAt=0,lastFitKey=null; // 프레임 전환 때 크기 튐 방지용 직전 변환
 function drawTexTile(img,offsetY,alpha){
   // 세로 미러 반복으로 이음매 없이 스크롤되는 배경 텍스처
   const th=img.naturalHeight,period=th*2;
@@ -1281,11 +1301,15 @@ function drawCharacter(vs){
       if(!lastRockSel||sel.k!==lastRockSel.k||sel.flip!==lastRockSel.flip)lastRockSwitchAt=time;
       lastRockSel=sel;
       if(vs.pose==='fall'){
+        lastFit=null;lastFitKey=null; // 추락 후 복귀 때 옛 위치에서 끌려오지 않게
         ctx.save();ctx.translate(px,py);ctx.rotate(Math.sin(time*.01)*.25);
         ctx.imageSmoothingEnabled=true;ctx.drawImage(SPRITE_IMG.fall,-82,-78,164,156);ctx.restore();
       }else{
         const weights=H4.map((h,i)=>h.dangling?0:(i===vs.moveLimb&&((vs.animT??1)<.68)?.3:1));
-        const f=fitSprite(sel.k,H4,weights,sel.flip),m=SPRITE_META[sel.k];
+        const raw=fitSprite(sel.k,H4,weights,sel.flip),m=SPRITE_META[sel.k];
+        const switched=lastFitKey!==null&&(lastFitKey!==sel.k+(sel.flip?'~':''));
+        const f=smoothFit(lastFit,raw,Math.max(1,time-lastFitAt),switched||(lastFit&&lastFit.settling));
+        lastFit=f;lastFitAt=time;lastFitKey=sel.k+(sel.flip?'~':'');
         ctx.save();ctx.translate(f.tx,f.ty);ctx.scale(f.sx*(sel.flip?-1:1),f.sy);
         if(sel.flip)ctx.translate(-m[0],0);
         ctx.imageSmoothingEnabled=true;

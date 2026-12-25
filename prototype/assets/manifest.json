@@ -1,0 +1,122 @@
+{
+ "assets/sprites/idle.webp": {
+  "bytes": 12414,
+  "sha256": "054dd771d21387b9a8f0d59bfc85b00515bc2ee6acb681943e4b1e671754dc0a"
+ },
+ "assets/sprites/stem.webp": {
+  "bytes": 13072,
+  "sha256": "f39b4f93f285932d454f81e59a4a54dc42c91a45177b89c7a622bd58ed527a03"
+ },
+ "assets/sprites/cross.webp": {
+  "bytes": 12532,
+  "sha256": "daf656654606fb361916641b1b3102ef14ead126485d050e9f57fb293a9701c8"
+ },
+ "assets/sprites/drop.webp": {
+  "bytes": 12542,
+  "sha256": "e0d97db12a876112838eda9e931ed0e57ae44f5095998579f1bdd43d06f6f7e5"
+ },
+ "assets/sprites/crisis.webp": {
+  "bytes": 12408,
+  "sha256": "ca67127dd77bc193438cf9895eef5d3d73c128e75bf32ef134e3f82b4d324920"
+ },
+ "assets/sprites/heel.webp": {
+  "bytes": 11804,
+  "sha256": "3e1f29b2ab737c1eef8dab4df9580da8b1097403628f122765007a616bf56296"
+ },
+ "assets/sprites/flag.webp": {
+  "bytes": 13942,
+  "sha256": "998f3d5a39abd3417a8be5d0e9cb60adfaf9fb33cab5a0eaf6a620ade8c1fe19"
+ },
+ "assets/sprites/fall.webp": {
+  "bytes": 17068,
+  "sha256": "b457273e9ecf96826b8d038bfe8452c5d9c53e17a07adf4cad0b2a5eb1c2d33a"
+ },
+ "assets/sprites/arm1.webp": {
+  "bytes": 11354,
+  "sha256": "66094ee78570104fddabfd4bd257743e8d19f805c8744159728c803338c298b9"
+ },
+ "assets/sprites/arm2.webp": {
+  "bytes": 11842,
+  "sha256": "8dee3b18864dfb158819c11b5c40a7ed255a6cd2462d9b6923bf72923c020598"
+ },
+ "assets/sprites/arm3.webp": {
+  "bytes": 12028,
+  "sha256": "f62a42da93c1d4345c31e04af681bf754caf550362193480d3f5b3cb1d558c8c"
+ },
+ "assets/sprites/arm4.webp": {
+  "bytes": 11996,
+  "sha256": "07023fc6d5f930f5b4ba88da53049e20a94fdebe3f8fa414fbf10f60d620b169"
+ },
+ "assets/sprites/arm5.webp": {
+  "bytes": 12504,
+  "sha256": "240a7254622bcc8c59c8641d1f43a2acd1c5105d192686caaed1f560f073d045"
+ },
+ "assets/sprites/arm6.webp": {
+  "bytes": 11784,
+  "sha256": "16746320f666a787fba289d88dea93d294197d506764d6a8bf663cfe5035a8e8"
+ },
+ "assets/sprites/arm7.webp": {
+  "bytes": 12010,
+  "sha256": "a2d914e29121eb545ad13e1dee99f2b8c1c3308677de72e1736e1fbe40d6acb2"
+ },
+ "assets/sprites/leg1.webp": {
+  "bytes": 9920,
+  "sha256": "7a1de4dec39de355dc5869eeb0d9525eb5d1a3f6773f8b604176e7ba77a9c156"
+ },
+ "assets/sprites/leg2.webp": {
+  "bytes": 10590,
+  "sha256": "cb187840062775cd32fc5e88237e2bf9feefa324892fcec4d8b75f89df039d9a"
+ },
+ "assets/sprites/leg3.webp": {
+  "bytes": 10922,
+  "sha256": "cd5609e6ac1d6f7bff983eecddfa2d74a2cf125a9bb27b6353f6f0d27244771a"
+ },
+ "assets/sprites/leg4.webp": {
+  "bytes": 10108,
+  "sha256": "ac040982d04ed9078dc01af9dab0337b1f515db5d1ee5e63cb3f087945f13fe6"
+ },
+ "assets/sprites/leg5.webp": {
+  "bytes": 9926,
+  "sha256": "7f0e3433b022fbc3bc20789b50bc061b67de30f5d86cc22f328b2c40cd92cb11"
+ },
+ "assets/sprites/leg6.webp": {
+  "bytes": 10134,
+  "sha256": "90f54e0947ca1b7bddc6d5a871da85558f738da0cfb08e3745092dbd980fecc3"
+ },
+ "assets/textures/torso.webp": {
+  "bytes": 18900,
+  "sha256": "8cd6c64de1c058712084e5c02d7f5e5d000a51e59dc24a30cefa5ace3acd12ee"
+ },
+ "assets/textures/shoe.webp": {
+  "bytes": 1744,
+  "sha256": "0152dba9ace0f4ddf6c9df725d2748b4e9c37c97195ac3ad01944d93c86c5dd8"
+ },
+ "assets/textures/hand.webp": {
+  "bytes": 1892,
+  "sha256": "384908df05639f6846e5b1c7250d8badc7aabc4c4d1a6a19889f7f7322a516d8"
+ },
+ "assets/textures/skin.webp": {
+  "bytes": 834,
+  "sha256": "08a9c92856631cdf9838855fdabf2604f8774e3003362a71fc971f66526deb1d"
+ },
+ "assets/textures/rock.webp": {
+  "bytes": 53044,
+  "sha256": "96244cdcbd24c9e247290ff3eb02da79d79d8ed1185e6b887f8c7f3d8c016604"
+ },
+ "assets/textures/ice.webp": {
+  "bytes": 26548,
+  "sha256": "97972bd17c2a0bffd58a1a2333341bf22da8c9b907f828e2bf6a2208729b1dd1"
+ },
+ "assets/textures/glass.webp": {
+  "bytes": 19330,
+  "sha256": "44cf2bc95566b1bc14aef8ca732ed10c7922e64ab7747c1f3e9f7dab766afddb"
+ },
+ "assets/textures/hold.webp": {
+  "bytes": 6994,
+  "sha256": "939e043cde07f6eed300e3ffe910e520ee138897144cf1ff7831dbfbd0023efc"
+ },
+ "assets/textures/office.webp": {
+  "bytes": 10498,
+  "sha256": "3c9239fa633a84c181c33289b5fe21693cbdc522a5ed64ebb58de46bf708162e"
+ }
+}
