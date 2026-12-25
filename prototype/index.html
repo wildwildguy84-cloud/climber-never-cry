@@ -646,7 +646,10 @@ function candidates(){
     return {...c,sx:cx,sy:cy,dist,reachable,excess:Math.max(0,dist-LIMB_REACH[limb])};
   });
 }
+/* 홀드를 잡는 순간 짧은 진동 (안드로이드 크롬 등 지원 기기만, 아이폰 사파리는 진동 API가 없어 조용히 넘어감) */
+function buzz(ms){try{if(navigator.vibrate&&!buzz.off)navigator.vibrate(ms);}catch(e){}}
 function moveTo(newIdx,bonus,chosen){
+  buzz(12);
   const limb=chosen.limb,fromBody=bodyLogical();
   const fromHold=limbHolds[limb]?{...limbHolds[limb]}
     :{x:fromBody.x+limbSide(limb)*(isHandLimb(limb)?30:56),y:fromBody.y+(isHandLimb(limb)?-40:64),limb,type:chosen.type,color:chosen.color,rot:0,size:1};

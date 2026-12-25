@@ -1,0 +1,33 @@
+/* 클라이머 네버 크라이 서비스 워커 — tools/build_app.py가 VERSION을 채워 app/sw.js로 만든다.
+   - 게임 화면(index.html)은 네트워크 우선: 온라인이면 실행할 때마다 최신 버전을 받고, 오프라인이면 저장본으로 바로 연다.
+   - 아이콘·설치 정보는 캐시 우선. 버전이 바뀌면 옛 캐시는 지운다. */
+const VERSION='8901b153fa7b';
+const CACHE='cnc-'+VERSION;
+const CORE=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png','./icons/apple-touch-icon.png'];
+self.addEventListener('install',e=>{
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));
+});
+self.addEventListener('activate',e=>{
+  e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cnc-')&&k!==CACHE).map(k=>caches.delete(k))))
+    .then(()=>self.clients.claim()));
+});
+function withTimeout(p,ms){return new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('timeout')),ms);
+  p.then(v=>{clearTimeout(t);res(v)},e=>{clearTimeout(t);rej(e)});});}
+self.addEventListener('fetch',e=>{
+  const req=e.request;
+  if(req.method!=='GET')return;
+  const url=new URL(req.url);
+  if(url.origin!==self.location.origin)return;
+  const isPage=req.mode==='navigate'||url.pathname.endsWith('/')||url.pathname.endsWith('index.html');
+  if(isPage){
+    e.respondWith(withTimeout(fetch(req,{cache:'no-store'}),4000).then(res=>{
+      if(res&&res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put('./index.html',copy));}
+      return res;
+    }).catch(()=>caches.match('./index.html',{ignoreSearch:true})));
+    return;
+  }
+  e.respondWith(caches.match(req,{ignoreSearch:true}).then(hit=>hit||fetch(req).then(res=>{
+    if(res&&res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(req,copy));}
+    return res;
+  })));
+});
