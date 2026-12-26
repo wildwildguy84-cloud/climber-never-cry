@@ -27,7 +27,7 @@
   function pick(c) {
     const from = S.st.off.slice();
     S.st = C.advance(S.st, c); S.tween = { from, to: c.off.slice(), a: 0 }; S.cand = []; moves++;
-    const lab = C.label(c.pose); toastMsg = c.feet ? '두 발 다시 딛기' : (NAME[lab] || ''); toastT = performance.now();
+    const lab = C.label(c.pose); toastMsg = NAME[lab] || ''; toastT = performance.now();
     refresh();
   }
   function toWorld(px, py) {

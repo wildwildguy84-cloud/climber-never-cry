@@ -18,12 +18,14 @@ self.addEventListener('fetch',e=>{
   if(req.method!=='GET')return;
   const url=new URL(req.url);
   if(url.origin!==self.location.origin)return;
-  const isPage=req.mode==='navigate'||url.pathname.endsWith('/')||url.pathname.endsWith('index.html');
+  const isHome=url.pathname.endsWith('/')||url.pathname.endsWith('index.html');
+  const isPage=req.mode==='navigate'||isHome;
   if(isPage){
     e.respondWith(withTimeout(fetch(req,{cache:'no-store'}),4000).then(res=>{
-      if(res&&res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put('./index.html',copy));}
+      // 게임 첫 화면만 저장본으로 남긴다 (시험판 같은 다른 페이지가 게임 저장본을 덮어쓰지 않게)
+      if(isHome&&res&&res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put('./index.html',copy));}
       return res;
-    }).catch(()=>caches.match('./index.html',{ignoreSearch:true})));
+    }).catch(()=>isHome?caches.match('./index.html',{ignoreSearch:true}):caches.match(req,{ignoreSearch:true})));
     return;
   }
   e.respondWith(caches.match(req,{ignoreSearch:true}).then(hit=>hit||fetch(req).then(res=>{

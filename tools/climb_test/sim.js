@@ -1,7 +1,7 @@
 // 사람이 아무거나 누른다고 치고 길게 돌려 본다: 막다른 곳, 붙은 홀드, 손발 어긋남, 같은 동작 연속을 센다.
 global.CLIMB_DATA = require('./data_node.js');
 const C = require('./climb.js');
-let worstHand = 0, worstFoot = 0, dead = 0, maxRunOther = 0, touch = 0, moves = 0, rise = 0, labels = {};
+let multi = 0, worstHand = 0, worstFoot = 0, dead = 0, maxRunOther = 0, touch = 0, moves = 0, rise = 0, labels = {};
 for (let game = 0; game < 10; game++) {
   let { st, wall } = C.start(); let run = 1, prevLab = 'base'; let seed = game * 9973 + 1;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 };
@@ -17,6 +17,7 @@ for (let game = 0; game < 10; game++) {
       const d = Math.hypot(tb[j][0] + s.off[0] - h[0], tb[j][1] + s.off[1] - h[1]);
       if (j === 0 || j === 2) worstHand = Math.max(worstHand, d); else worstFoot = Math.max(worstFoot, d);
     }
+    if (s.moved.length !== 1) multi++;
     const lab = C.label(s.pose); labels[lab] = (labels[lab] || 0) + 1;
     if (lab === prevLab) run++; else run = 1; prevLab = lab; if (lab !== 'base') maxRunOther = Math.max(maxRunOther, run);
     st = C.advance(st, s); moves++;
@@ -26,4 +27,5 @@ for (let game = 0; game < 10; game++) {
     const d = C.FAR(wall[a][0] - wall[b][0], wall[a][1] - wall[b][1]); if (d < 1) touch++;
   }
 }
-console.log(JSON.stringify({ games: 10, moves, deadEnds: dead, worstHand: +worstHand.toFixed(1), worstFoot: +worstFoot.toFixed(1), closeHoldPairs: touch, maxRunSameMove: maxRunOther, avgRisePer100: +(rise / moves * 100).toFixed(0), labels }));
+console.log(JSON.stringify({ multiLimbMoves: multi, games: 10, moves, deadEnds: dead, worstHand: +worstHand.toFixed(1), worstFoot: +worstFoot.toFixed(1), closeHoldPairs: touch, maxRunSameMove: maxRunOther, avgRisePer100: +(rise / moves * 100).toFixed(0), labels }));
+// 한 번에 움직인 손발 수
