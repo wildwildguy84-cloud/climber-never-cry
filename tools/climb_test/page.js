@@ -1,0 +1,60 @@
+// 시험판 화면: 반짝이는 홀드를 누르면 그 손발이 옮겨 가고, 몸이 자세를 바꿔 따라온다. 홀드는 움직이지 않는다.
+(function () {
+  const C = window.CLIMB, Dr = window.CLIMB_DRAW, cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const img = { pose: {}, holds: [], wall: null }; let loading = 0;
+  function load(src, cb) { loading++; const im = new Image(); im.onload = () => { loading--; cb(im) }; im.src = src }
+  for (const k of C.KEYS) load(C.img[k], im => img.pose[k] = im);
+  C.holdImgs.forEach((u, i) => load(u, im => img.holds[i] = im));
+  load(window.WALL_SRC, im => img.wall = im);
+  let S = null, moves = 0, busy = false;
+  const NAME = { base: '기본 오르기', stem: '스테밍', cross: '크로스', leg1: '한 발 서기', leg2: '한 발 서기', leg3: '두 발 모으기', leg4: '무릎 올리기', leg5: '무릎 올리기', leg6: '무릎 올리기' };
+  function reset() {
+    const s = C.start(); S = { st: s.st, wall: s.wall, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; refresh();
+  }
+  function refresh() {
+    busy = true;
+    setTimeout(() => {
+      S.cand = C.choices(S.st, S.wall, 3);
+      for (const c of S.cand) S.wall = C.wallWith(S.wall, c);   // 보인 홀드는 벽에 그대로 남는다
+      busy = false; hud();
+    }, 0);
+  }
+  function hud() {
+    document.getElementById('h').textContent = (-S.st.off[1] / 30).toFixed(1) + 'm';
+    document.getElementById('n').textContent = moves + '번';
+  }
+  let toastT = 0, toastMsg = '';
+  function pick(c) {
+    const from = S.st.off.slice();
+    S.st = C.advance(S.st, c); S.tween = { from, to: c.off.slice(), a: 0 }; S.cand = []; moves++;
+    const lab = C.label(c.pose); toastMsg = c.feet ? '두 발 다시 딛기' : (NAME[lab] || ''); toastT = performance.now();
+    refresh();
+  }
+  function toWorld(px, py) {
+    const r = cv.getBoundingClientRect(), x = (px - r.left) / r.width * Dr.W, y = (py - r.top) / r.height * Dr.H;
+    const cx = Dr.ev(Math.round(S.cam[0])), cy = Dr.ev(Math.round(S.cam[1]));
+    return [x + cx - Dr.W / 2, y - 4 + cy - Dr.H * 0.6];
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (busy || !S.cand.length || (S.tween && S.tween.a < 1)) return;
+    const [wx, wy] = toWorld(e.clientX, e.clientY); let best = null, bd = 40;
+    for (const c of S.cand) for (const m of c.moved) { const h = c.holds[m], d = Math.hypot(h[0] - wx, h[1] - wy); if (d < bd) { bd = d; best = c } }
+    if (best) pick(best);
+  });
+  document.getElementById('reset').onclick = reset;
+  let last = performance.now();
+  function frame(t) {
+    const dt = Math.min(50, t - last); last = t;
+    if (!loading && S) {
+      if (S.tween && S.tween.a < 1) S.tween.a = Math.min(1, S.tween.a + dt / 220);
+      const tgt = [S.st.off[0] + Dr.PEL[0], S.st.off[1] + Dr.PEL[1] - 40];
+      S.cam[0] += (tgt[0] - S.cam[0]) * Math.min(1, dt / 300); S.cam[1] += (tgt[1] - S.cam[1]) * Math.min(1, dt / 300);
+      Dr.draw(ctx, S, img, t);
+      const tt = t - toastT; const el = document.getElementById('toast');
+      el.textContent = toastMsg; el.style.opacity = tt < 900 ? 1 : 0;
+    }
+    requestAnimationFrame(frame);
+  }
+  const wait = setInterval(() => { if (!loading) { clearInterval(wait); reset() } }, 30);
+  requestAnimationFrame(frame);
+})();
