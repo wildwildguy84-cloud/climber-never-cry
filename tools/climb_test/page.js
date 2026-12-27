@@ -7,7 +7,7 @@
   C.holdImgs.forEach((u, i) => load(u, im => img.holds[i] = im));
   load(window.WALL_SRC, im => img.wall = im);
   let S = null, moves = 0, busy = false;
-  const NAME = { base: '기본 오르기', stem: '스테밍', cross: '크로스', leg1: '한 발 서기', leg2: '한 발 서기', leg3: '두 발 모으기', leg4: '무릎 올리기', leg5: '무릎 올리기', leg6: '무릎 올리기' };
+  const NAME = { base: '기본 오르기', stem: '스테밍', cross: '크로스', leg1: '한 발 서기', leg2: '한 발 서기', leg3: '두 발 모으기', leg4: '무릎 올리기', leg5: '무릎 올리기', leg6: '무릎 올리기', stemh: '스테밍 준비', leg1h: '한 발 서기 준비', leg2h: '한 발 서기 준비' };
   function reset() {
     const s = C.start(); S = { st: s.st, wall: s.wall, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; refresh();
   }

@@ -10,6 +10,8 @@
   const hyp = (x, y) => Math.hypot(x, y);
   const FAR = (dx, dy) => Math.hypot(dx / 27, dy / 19);   // 1 이상이면 홀드 그림끼리 닿지 않는다
   const isBase = k => /^[NRL]-/.test(k);
+  const isMid = k => /h[RL]/.test(k.split('+')[0]);   // 사이 자세 (스테밍·한 발 서기에서 다리 한쪽만 기본 다리)
+  const W = (typeof process !== 'undefined' && process.env && process.env.WTS) ? JSON.parse(process.env.WTS) : { rise: 0.4, fresh: 3, varied: 2, rare: 6, hy: 14, up: 30 };
   function label(k) { return P[k].label }
   function fit(tb, holds, held) {
     let mx = 0, my = 0;
@@ -119,7 +121,17 @@
       const fresh = st.hist.slice(-6).includes(s.pose) ? 0 : 1;
       const varied = label(s.pose) !== label(st.pose) ? 1 : 0;
       const rare = /^(stem|leg\d)$/.test(label(s.pose)) ? 1 : 0;   // 스테밍·한 발 서기는 나올 수 있을 때 앞에 둔다
-      scored.push({ s, score: rise * 0.4 + fresh * 6 + varied * 5 + rare * 10 - s.err * 3 + rnd() * 4 });
+      const hy = isMid(s.pose) && isMid(st.pose) ? 1 : 0;           // 사이 자세에서 사이 자세로 옆걸음만 하지 않게
+      scored.push({ s, score: rise * W.rise + fresh * W.fresh + varied * W.varied + rare * W.rare - hy * W.hy - s.err * 3 + rnd() * 4 });
+    }
+    // 손이 위로 올라갈 길이 1~2수 안에 있는 쪽을 앞에 둔다 (발만 옆으로 옮겨 다니다 안 오르는 것을 막는다)
+    scored.sort((a, b) => b.score - a.score);
+    for (const c of scored.slice(0, 8)) {
+      const up = s => -(s.off[1] - st.off[1]) > 20;   // 발을 딛고 몸이 크게 올라가는 수
+      if (up(c.s)) { c.score += W.up; continue }
+      const s1 = advance(st, c.s), w1 = wallWith(wall, c.s), n1 = steps(s1, w1);
+      if (n1.some(up)) { c.score += W.up * 0.8; continue }
+      for (const d of n1.slice(0, 5)) if (steps(advance(s1, d), wallWith(w1, d)).some(up)) { c.score += W.up * 0.4; break }
     }
     scored.sort((a, b) => b.score - a.score);
     const picked = []; let w = wall.slice();
@@ -140,6 +152,6 @@
     const st = { pose: k, off: [0, 0], holds: t.map(p => [p[0], p[1]]), hist: [k] };
     return { st, wall: st.holds.map(h => h.slice()) };
   }
-  const api = { P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
+  const api = { newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
   if (typeof module !== 'undefined') module.exports = api; else root.CLIMB = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

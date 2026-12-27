@@ -1,15 +1,17 @@
 // 사람이 아무거나 누른다고 치고 길게 돌려 본다: 막다른 곳, 붙은 홀드, 손발 어긋남, 같은 동작 연속을 센다.
 global.CLIMB_DATA = require('./data_node.js');
 const C = require('./climb.js');
-let multi = 0, worstHand = 0, worstFoot = 0, dead = 0, maxRunOther = 0, touch = 0, moves = 0, rise = 0, labels = {};
-for (let game = 0; game < 10; game++) {
+let withUp = 0, multi = 0, worstHand = 0, worstFoot = 0, dead = 0, maxRunOther = 0, touch = 0, moves = 0, rise = 0, labels = {};
+const GAMES = +(process.env.GAMES || 10), MOVES = +(process.env.MOVES || 400);
+for (let game = 0; game < GAMES; game++) {
   let { st, wall } = C.start(); let run = 1, prevLab = 'base'; let seed = game * 9973 + 1;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 };
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < MOVES; i++) {
     const ch = C.choices(st, wall, 3, rnd);
     if (!ch.length) { dead++; break }
     for (const c of ch) wall = C.wallWith(wall, c);      // 고를 수 있게 보인 홀드는 벽에 남는다 (안 골라도)
-    const s = ch[Math.floor(rnd() * ch.length)];
+    const upc = ch.filter(c => c.off[1] - st.off[1] < -20); if (upc.length) withUp++;
+    const s = process.env.PICK === 'greedy' ? ch.slice().sort((a, b) => Math.min(...C.newHolds(a).map(h => h[1])) - Math.min(...C.newHolds(b).map(h => h[1])))[0] : ch[Math.floor(rnd() * ch.length)];
     // 잡고 있던 손발이 새 자세에서 얼마나 어긋나나
     const tb = C.P[s.pose].tips;
     for (let j = 0; j < 4; j++) {
@@ -27,5 +29,5 @@ for (let game = 0; game < 10; game++) {
     const d = C.FAR(wall[a][0] - wall[b][0], wall[a][1] - wall[b][1]); if (d < 1) touch++;
   }
 }
-console.log(JSON.stringify({ multiLimbMoves: multi, games: 10, moves, deadEnds: dead, worstHand: +worstHand.toFixed(1), worstFoot: +worstFoot.toFixed(1), closeHoldPairs: touch, maxRunSameMove: maxRunOther, avgRisePer100: +(rise / moves * 100).toFixed(0), labels }));
+console.log(JSON.stringify({ shownWithHandUp: +(withUp / moves).toFixed(2), multiLimbMoves: multi, games: GAMES, moves, deadEnds: dead, worstHand: +worstHand.toFixed(1), worstFoot: +worstFoot.toFixed(1), closeHoldPairs: touch, maxRunSameMove: maxRunOther, avgRisePer100: +(rise / moves * 100).toFixed(0), labels }));
 // 한 번에 움직인 손발 수
