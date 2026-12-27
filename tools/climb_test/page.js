@@ -74,6 +74,7 @@
     goTo(hold);
   });
   document.getElementById('reset').onclick = reset;
+  { const tip = document.getElementById('tip'); if (tip && window.CLIMB_BUILD) tip.textContent += ' · 판 ' + window.CLIMB_BUILD; }   // 폰에서 어느 판인지 보이게
   window.__climbTest = { get S() { return S } };   // 자동 시험용
   let last = performance.now();
   function frame(t) {

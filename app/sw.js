@@ -18,6 +18,7 @@ self.addEventListener('fetch',e=>{
   if(req.method!=='GET')return;
   const url=new URL(req.url);
   if(url.origin!==self.location.origin)return;
+  if(url.pathname.endsWith('climb-version.txt'))return;   // 시험판 판 번호는 늘 새로 받는다(저장본 안 씀)
   const isHome=url.pathname.endsWith('/')||url.pathname.endsWith('index.html');
   const isPage=req.mode==='navigate'||isHome;
   if(isPage){
