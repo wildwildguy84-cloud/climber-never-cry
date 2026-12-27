@@ -6,7 +6,7 @@
   const P = D.poses, NEXT = D.next, KEYS = Object.keys(P);
   const TOL = [5, 8, 5, 8];            // 손은 5px, 발은 8px 안에 닿아 있어야 한다
   const SNAP = [5, 7.5, 5, 7.5];       // 가까운 홀드를 같이 쓸 때 허용
-  const SNAPF = [9, 11, 9, 11];        // 벽에 깔린 홀드를 딛을 때 허용 (홀드 그림 폭 30px 안)
+  let SNAPF = [9, 11, 9, 11];        // 벽에 깔린 홀드를 딛을 때 허용 (홀드 그림 폭 30px 안)
   const MAXBASE = 6;                   // 기본 오르기는 6번까지 연속, 다른 동작은 바로 이어서 나오지 않는다
   const hyp = (x, y) => Math.hypot(x, y);
   const FAR = (dx, dy) => Math.hypot(dx / 27, dy / 19);   // 1 이상이면 홀드 그림끼리 닿지 않는다
@@ -40,8 +40,9 @@
     return out.sort((a, b) => a[0] - b[0]);
   }
   let RELAX = false;   // 길이 막힐 때만 같은 동작 연속 규칙을 잠시 푼다
+  let FREE = false;    // 사람이 가고 싶은 홀드를 직접 고르는 모드
   function runOk(prev, kb) {
-    if (RELAX) return true;
+    if (RELAX || FREE) return true;
     const lab = label(kb); let n = 0;
     for (let j = prev.length - 1; j >= 0; j--) { if (label(prev[j]) === lab) n++; else break }
     return n < (lab === 'base' ? MAXBASE : 1);
@@ -68,7 +69,7 @@
     const out = [], k = st.pose, holds = st.holds;
     const cx = st.off[0] + 100, cy = st.off[1] + 100;
     const wall = wall0.length > 60 ? wall0.filter(q => Math.abs(q[0] - cx) < 220 && Math.abs(q[1] - cy) < 220) : wall0;
-    const past = st.past || [];
+    const past = FREE ? (st.past || []).slice(-1) : (st.past || []);
     for (const kb of KEYS) {
       if (!runOk(st.hist, kb)) continue;
       const tb = P[kb].tips;
@@ -90,7 +91,7 @@
           let nh = [tb[m][0] + ox, tb[m][1] + oy];
           if (old) {
             const dx = nh[0] - old[0], dy = nh[1] - old[1];
-            if (hyp(dx, dy) < 10 || dy > DOWN[m] || FAR(dx, dy) < 1) continue;
+            if (hyp(dx, dy) < 10 || dy > (FREE ? 30 : DOWN[m]) || FAR(dx, dy) < 1) continue;
           }
           nh = placeNew(nh, m, old, wall, past.map(h => h[m])); if (!nh) continue;
           const h2 = holds.slice(); h2[m] = nh;
@@ -167,6 +168,30 @@
     if (/^leg[12]hR/.test(base)) e -= 0.5;
     if (/^N-arm5-arm5/.test(k)) e -= 0.5;
     return e;
+  }
+  function reachable(st, wall) {
+    const was = FREE; FREE = true;
+    const byHold = new Map();
+    for (const s of steps(st, wall)) {
+      const h = s.holds[s.moved[0]], key = s.moved[0] + ':' + h[0] + ',' + h[1];
+      const sc = s.err * 3 - effort(s.pose) * 2 + (isMid(s.pose) && isMid(st.pose) ? 2 : 0);
+      const o = byHold.get(key); if (!o || sc < o.sc) byHold.set(key, { s, sc });
+    }
+    const out = [];
+    const future = (x, d, b) => { if (d === 0) return true; if (b.n-- <= 0) return true; for (const y of steps(x, wall).slice(0, 4)) if (future(advance(x, y), d - 1, b)) return true; return false };
+    for (const { s } of byHold.values()) if (future(advance(st, s), 3, { n: 40 })) out.push(s);   // 가면 몇 수 안에 막히는 곳은 뺀다
+    FREE = was;
+    return out;
+  }
+  // 갈 곳이 없을 때 차례로: 되돌아가기 허용 → 조금 더 먼 홀드까지 → 그래도 없으면 새 홀드 하나
+  function rescue(st, wall, rnd) {
+    let c = reachable({ ...st, past: [] }, wall); if (c.length) return { cand: c };
+    const keep = SNAPF; SNAPF = keep.map(v => v * 1.6);
+    c = reachable({ ...st, past: [] }, wall); SNAPF = keep; if (c.length) return { cand: c };
+    const was = FIXED; FIXED = false; c = choices({ ...st, past: [] }, wall, 3, rnd); FIXED = was;
+    const added = [];
+    for (const x of c) for (const m of x.moved) { const h = x.holds[m]; if (!wall.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { wall.push(h); added.push(h) } }
+    return { cand: c, added };
   }
   function newHolds(s) { return s.moved.map(m => s.holds[m]) }
   // 고를 수 있는 홀드: 서로 떨어진 자리 최대 3개, 그 뒤에도 기본 자세로 돌아올 길이 있는 것만.
@@ -264,6 +289,6 @@
     const st = { pose: k, off: [0, 0], holds: t.map(p => [p[0], p[1]]), hist: [k] };
     return { st, wall: st.holds.map(h => h.slice()) };
   }
-  const api = { makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
+  const api = { rescue, reachable, makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
   if (typeof module !== 'undefined') module.exports = api; else root.CLIMB = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -30,6 +30,11 @@
         ctx.fillRect(ev(Math.round(x + Math.cos(th) * rx)), ev(Math.round(y + Math.sin(th) * ry)), 2, 2);
       }
     }
+    // 안 닿는 홀드를 눌렀을 때: 빨간 테두리가 잠깐 깜빡인다
+    if (S.deny && t - S.deny.t0 < 500 && (Math.floor((t - S.deny.t0) / 125) % 2) === 0) {
+      const h = S.deny.h, x = sx(h[0]), y = sy(h[1]) + 4; ctx.fillStyle = '#d0463c';
+      for (let a = 0; a < 20; a++) { const th = a / 20 * Math.PI * 2; ctx.fillRect(ev(Math.round(x + Math.cos(th) * 16)), ev(Math.round(y + Math.sin(th) * 12)), 2, 2) }
+    }
     // 사람
     const tw2 = S.tween; let off = S.st.off;
     if (tw2 && tw2.a < 1) { const e = tw2.a * tw2.a * (3 - 2 * tw2.a); off = [tw2.from[0] + (tw2.to[0] - tw2.from[0]) * e, tw2.from[1] + (tw2.to[1] - tw2.from[1]) * e] }

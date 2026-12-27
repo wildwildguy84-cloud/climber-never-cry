@@ -21,12 +21,8 @@
     setTimeout(() => {
       if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 900) C.extendField(F, S.st.off[1] - 1300, 150);
       S.wall = F.holds;
-      S.cand = C.choices(S.st, F.holds, 4);
-      if (!S.cand.length) {   // 깔린 홀드로 갈 곳이 없을 때만: 지금 규칙대로 새 홀드를 놓아 길을 잇는다
-        C.setFixed(false); S.cand = C.choices(S.st, F.holds, 3);
-        for (const c of S.cand) for (const m of c.moved) { const h = c.holds[m]; if (!F.holds.some(q => Math.hypot(q[0] - h[0], q[1] - h[1]) < 1)) F.holds.push(h) }
-        C.setFixed(true);
-      }
+      S.cand = C.reachable(S.st, F.holds);   // 손발이 닿는 홀드는 모두 반짝인다. 어느 쪽으로 갈지는 사람이 고른다
+      if (!S.cand.length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드 차례로
       busy = false; hud();
     }, 0);
   }
@@ -55,9 +51,14 @@
   }
   cv.addEventListener('pointerdown', e => {
     if (busy || !S.cand.length || (S.tween && S.tween.a < 1) || S.anim) return;
-    const [wx, wy] = toWorld(e.clientX, e.clientY); let best = null, bd = 40;
-    for (const c of S.cand) for (const m of c.moved) { const h = c.holds[m], d = Math.hypot(h[0] - wx, h[1] - wy); if (d < bd) { bd = d; best = c } }
-    if (best) pick(best);
+    const [wx, wy] = toWorld(e.clientX, e.clientY);
+    // 누른 자리에서 가장 가까운 홀드 (깔린 홀드 아무거나)
+    let hold = null, hd = 34;
+    for (const q of F.holds) { const d = Math.hypot(q[0] - wx, q[1] - wy); if (d < hd) { hd = d; hold = q } }
+    if (!hold) return;
+    const go = S.cand.filter(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1));
+    if (go.length) pick(go[0]);
+    else { S.deny = { h: hold, t0: performance.now() }; toastMsg = '지금 자세로는 손발이 닿지 않아요'; toastT = performance.now() }
   });
   document.getElementById('reset').onclick = reset;
   window.__climbTest = { get S() { return S } };   // 자동 시험용
