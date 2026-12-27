@@ -51,7 +51,7 @@
     const sp = img.pose[S.st.pose];
     ctx.drawImage(sp, sx(off[0]), sy(off[1]));
     // 신발: 그림에 굽지 않고, 딛은 홀드 윗면에 앞꿈치 밑창을 딱 맞춰 그린다(뜨지도 파고들지도 않게). 발목이 조금 떠 있으면 발목을 이어 그린다
-    const P = root.CLIMB_DATA && CLIMB_DATA.poses[S.st.pose];
+    const CD = typeof CLIMB_DATA !== 'undefined' ? CLIMB_DATA : root.CLIMB_DATA; const P = CD && CD.poses[S.st.pose];
     if (P && P.shoes) for (const m of [1, 3]) {
       const sh = P.shoes[m], tp = P.tips[m]; if (!sh || !tp) continue;
       const h = S.st.holds[m]; let dx = 0, dy = 0;
