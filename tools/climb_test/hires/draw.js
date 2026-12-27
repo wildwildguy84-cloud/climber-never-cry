@@ -68,12 +68,12 @@
       }
       for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const ch = rows[j][i]; if (ch === '.') continue; ctx.fillStyle = SHOE_C[ch]; ctx.fillRect(x0 + i, y0 + j, 1, 1) }
     }
-    // 손: 새 손 7단계 (사용자 12-27 확정). 뻗는 동안 쫙 편 손, 홀드에 닿으면 새끼→약지→중지→검지→엄지 차례로 접혀 쥔다
+    // 손: 새 손 (사용자 12-27 확정). 뻗는 동안 1번 쫙 편 손, 홀드를 잡으면 바로 6번 엄지까지 감싼 손 (사용자: '1번 그립 감싸기 전, 6번은 감싼 후')
     if (P && P.hands && CD && CD.handImg) for (const m of [0, 2]) {
       const hd = P.hands[m]; if (!hd) continue;
       const he = EO && EO[m], hx = sx(off[0]) + (he ? Math.round(he.dx) : 0), hy = sy(off[1]) + (he ? Math.round(he.dy) : 0);
       const gt = S.grab && S.grab[m], el = gt == null ? 1e9 : t - gt;
-      const f = el < 0 ? 0 : Math.min(5, 1 + Math.floor(el / HAND_STEP));
+      const f = el < 0 ? 0 : 5;
       const fr = CD.handImg[(hd[2] ? 'L' : 'R') + hd[3]]; if (!fr) continue;
       const im = handIm(fr[f]); if (im) ctx.drawImage(im, hx + hd[0], hy + hd[1]);
     }
@@ -88,8 +88,8 @@
       ctx.fillStyle = SHOE_C[ch]; ctx.fillRect(x0 + x, y0 + y, 1, 1);
     }
   }
-  // 손 그림 캐시 (한 단계에 40ms)
-  const HAND_STEP = 40, HIM = {};
+  // 손 그림 캐시
+  const HIM = {};
   function handIm(u) {
     if (typeof Image === 'undefined') return null; let im = HIM[u]; if (!im) { im = HIM[u] = new Image(); im.src = u }
     return im.complete !== false && im.width ? im : null;
