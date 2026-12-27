@@ -184,7 +184,8 @@
     }
     const out = [];
     const future = (x, d, b) => { if (d === 0) return true; if (b.n-- <= 0) return true; for (const y of steps(x, wall).slice(0, 4)) if (future(advance(x, y), d - 1, b)) return true; return false };
-    for (const { s } of byHold.values()) if (future(advance(st, s), 3, { n: 40 })) out.push(s);   // 가면 몇 수 안에 막히는 곳은 뺀다
+    const NOFUT = (typeof process !== 'undefined' && process.env && process.env.NOFUT) ? true : false;
+    for (const { s } of byHold.values()) if (NOFUT || future(advance(st, s), 3, { n: 40 })) out.push(s);   // 닿으면 다 갈 수 있다. 가서 막히면 그때 길을 열어 준다(rescue)
     FREE = was; TOL = TOL0;
     return out;
   }
@@ -193,7 +194,9 @@
     let c = reachable({ ...st, past: [] }, wall); if (c.length) return { cand: c };
     const keep = SNAPF; SNAPF = keep.map(v => v * 1.6);
     c = reachable({ ...st, past: [] }, wall); SNAPF = keep; if (c.length) return { cand: c };
-    const was = FIXED; FIXED = false; c = choices({ ...st, past: [] }, wall, 3, rnd); FIXED = was;
+    const was = FIXED; FIXED = false; c = choices({ ...st, past: [] }, wall, 3, rnd);
+    if (!c.length) { const rl = RELAX, fr = FREE; RELAX = true; FREE = true; c = steps({ ...st, past: [] }, wall).sort((a, b) => a.off[1] - b.off[1]).slice(0, 3); RELAX = rl; FREE = fr }   // 그래도 없으면 어느 쪽으로든 한 수
+    FIXED = was;
     const added = [];
     for (const x of c) for (const m of x.moved) { const h = x.holds[m]; if (!wall.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { wall.push(h); added.push(h) } }
     return { cand: c, added };

@@ -36,7 +36,7 @@
   function pick(c) {
     const from = S.st.off.slice();
     const fr = C.betweenFrames(S.st, c);   // 다리 드는 중 → 몸 일으키는 중 (원본 자세 그림, 손은 홀드에)
-    S.st = C.advance(S.st, c); S.cand = []; moves++;
+    S.st = C.advance(S.st, c); S.cand = []; S.denyN = 0; moves++;
     if (fr.length) { S.anim = { frames: fr, t0: performance.now() }; S.tween = null }
     else { S.anim = null; S.tween = { from, to: c.off.slice(), a: 0 } }
     // 손발이 홀드에 닿으면 몸무게가 실려 살짝(2도트) 내려앉았다가 버틴다
@@ -58,6 +58,11 @@
     if (go.length) { pick(go[0]); return }
     S.deny = { h: hold, t0: performance.now() };
     const body = [S.st.off[0] + 102, S.st.off[1] + 100], d = Math.hypot(hold[0] - body[0], hold[1] - body[1]);
+    S.denyN = (S.denyN || 0) + 1;
+    if (S.denyN >= 2) {   // 두 번 연달아 못 가면 지금 손발이 닿는 홀드를 반짝여 알려 준다 (없으면 길을 열어 준다)
+      const r = C.reachable(S.st, F.holds); S.cand = r.length ? r : C.rescue(S.st, F.holds, Math.random).cand;
+      say('손발이 닿는 홀드가 반짝여요'); return;
+    }
     say(d > 170 ? '너무 멀어요. 손발이 닿는 홀드를 골라요' : '지금 자세로는 손이나 발이 닿지 않아요');
   }
   cv.addEventListener('pointerdown', e => {
