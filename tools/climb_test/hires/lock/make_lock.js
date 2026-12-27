@@ -1,5 +1,5 @@
 // 잠근 부분의 기준 만들기 / 비교하기. node make_lock.js save|check <dir>
-// 잠근 부분: 신발 그림·색, 홀드 그림과 놓는 자리(처음 고해상도 샘플), 원본 편 손 조각, 자세 칸·골반 자리, 정해진 장면 두 개의 발·손 확대 픽셀
+// 잠근 부분: 신발 그림·색, 홀드 그림과 놓는 자리(처음 고해상도 샘플), 손 그림(새 손 7단계), 자세 칸·골반 자리, 정해진 장면 두 개의 발·손 확대 픽셀
 const mode = process.argv[2], dir = process.argv[3] || '/home/claude/hires', fs = require('fs'), crypto = require('crypto');
 const NC = require('/home/claude/headless/node_modules/@napi-rs/canvas'); const { createCanvas, loadImage } = NC; global.Image = NC.Image;
 global.CLIMB_DATA = require(dir + '/data_node.js'); const D = CLIMB_DATA, C = require(dir + '/climb.js'), Dr = require(dir + '/draw.js');
@@ -7,8 +7,8 @@ const md5 = s => crypto.createHash('md5').update(s).digest('hex').slice(0, 12);
 const src = fs.readFileSync(dir + '/draw.js', 'utf8');
 const shoeLine = (src.match(/const SHOE = .*;/) || [''])[0] + (src.match(/const SHOE_C = .*;/) || [''])[0];
 const holdLine = (src.match(/ctx\.drawImage\(hi, sx\(h\[0\]\) - 15, sy\(h\[1\]\) - 15 \+ dy\)/) || [''])[0];
-const hands = []; for (const k of Object.keys(D.poses).sort()) for (const h of (D.poses[k].hands || [])) hands.push(h && h[3] ? h[3][2] : '');
-const facts = { shoe: md5(shoeLine), holds: md5(D.holds.join('')), holdPlace: holdLine ? 'first-sample' : 'changed', openHands: md5(hands.join('|')), PEL: JSON.stringify(Dr.PEL), footLift: D.footLift || 0 };
+const hands = Object.keys(D.handImg || {}).sort().map(k => D.handImg[k].join(','));   // 손 그림: 새 손 7단계 (12-27 사용자 확정)
+const facts = { shoe: md5(shoeLine), holds: md5(D.holds.join('')), holdPlace: holdLine ? 'first-sample' : 'changed', hands7: md5(hands.join('|')), PEL: JSON.stringify(Dr.PEL), footLift: D.footLift || 0 };
 (async () => {
   const img = { pose: {}, holds: [], holdTop: D.holdTop }; img.wall = await loadImage(fs.readFileSync('/tmp/wall_src.txt', 'utf8'));
   for (const [i, u] of D.holds.entries()) img.holds[i] = await loadImage(u);

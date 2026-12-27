@@ -8,9 +8,9 @@ ok('자세 그림 칸 크기', sz.size === 1 && sz.has('205x194'), [...sz].join(
 ok('골반 기준점', JSON.stringify(Dr.PEL) === '[102.6,99.75]', JSON.stringify(Dr.PEL));
 // 2) 홀드: 처음 고해상도 샘플처럼 가운데에 그림
 ok('홀드 자리(처음 샘플)', fs.readFileSync(dir + '/draw.js', 'utf8').includes('ctx.drawImage(hi, sx(h[0]) - 15, sy(h[1]) - 15 + dy)'), '');
-// 3) 손: 원본 편 손 조각이 모든 손에 있음
-let nh = 0, no = 0; for (const k in D.poses) for (const h of (D.poses[k].hands || [])) if (h) { nh++; if (h[3]) no++ }
-ok('원본 손 모양(편 손) 보존', nh > 0 && nh === no, `${no}/${nh}`);
+// 3) 손: 사용자가 고른 새 손 7단계(12-27 "이대로 넣어")가 모든 손에 있음
+let nh = 0, no = 0; for (const k in D.poses) for (const h of (D.poses[k].hands || [])) if (h) { nh++; const f = D.handImg && D.handImg[(h[2] ? 'L' : 'R') + h[3]]; if (f && f.length === 6) no++ }
+ok('새 손 7단계 그림', nh > 0 && nh === no, `${no}/${nh}`);
 // 4) 발: 신발을 다리에서 위로 끌어올리는 경우가 사용자가 괜찮다고 한 판(152/300) 이하
 const fc = JSON.parse(execSync(`node /home/claude/hires/footcheck.js ${dir}`).toString());
 ok('발: 신발이 정강이로 올라가는 경우', fc.shoeUpOntoShin <= 152 && fc.tooFar === 0, `${fc.shoeUpOntoShin}/${fc.feet} (괜찮다고 한 판 152/300)`);

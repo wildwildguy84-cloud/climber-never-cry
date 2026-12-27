@@ -68,17 +68,14 @@
       }
       for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const ch = rows[j][i]; if (ch === '.') continue; ctx.fillStyle = SHOE_C[ch]; ctx.fillRect(x0 + i, y0 + j, 1, 1) }
     }
-    // 손: 원본 손 그대로, 접은 끝마디만 홀드 종류에 맞춰 그린다 (납작=하프크림프, 구멍=포켓, 얇은 모서리=클로, 세로=핀치)
-    if (P && P.hands) for (const m of [0, 2]) {
+    // 손: 새 손 7단계 (사용자 12-27 확정). 뻗는 동안 쫙 편 손, 홀드에 닿으면 새끼→약지→중지→검지→엄지 차례로 접혀 쥔다
+    if (P && P.hands && CD && CD.handImg) for (const m of [0, 2]) {
       const hd = P.hands[m]; if (!hd) continue;
-      const h = S.st.holds[m]; let g = (root.CLIMB_GRIP && root.CLIMB_GRIP !== 'auto') ? root.CLIMB_GRIP : null;
-      if (!g) g = h && img.holds.length ? GRIP_OF[Math.floor(holdIndex(h, img.holds.length) / 8)] || 'half' : 'half';
       const he = EO && EO[m], hx = sx(off[0]) + (he ? Math.round(he.dx) : 0), hy = sy(off[1]) + (he ? Math.round(he.dy) : 0);
-      // 뻗는 동안은 원본처럼 손가락을 다 편 손, 홀드에 닿으면 짧게 접혀 걸린다 (편 손 → 반쯤 → 접힘)
-      const gt = S.grab && S.grab[m], el = gt == null ? 1e9 : t - gt, op = hd[3];
-      if (op && el < 0) { drawOpen(ctx, op, hx, hy, 1); continue }
-      if (op && el < 90) { drawOpen(ctx, op, hx, hy, 0.5); continue }
-      drawGrip(ctx, g, hd, hx, hy);
+      const gt = S.grab && S.grab[m], el = gt == null ? 1e9 : t - gt;
+      const f = el < 0 ? 0 : Math.min(5, 1 + Math.floor(el / HAND_STEP));
+      const fr = CD.handImg[(hd[2] ? 'L' : 'R') + hd[3]]; if (!fr) continue;
+      const im = handIm(fr[f]); if (im) ctx.drawImage(im, hx + hd[0], hy + hd[1]);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -91,7 +88,13 @@
       ctx.fillStyle = SHOE_C[ch]; ctx.fillRect(x0 + x, y0 + y, 1, 1);
     }
   }
-  // 편 손가락 끝마디 그림 (자세 그림에서 떼어 둔 원본 픽셀)
+  // 손 그림 캐시 (한 단계에 40ms)
+  const HAND_STEP = 40, HIM = {};
+  function handIm(u) {
+    if (typeof Image === 'undefined') return null; let im = HIM[u]; if (!im) { im = HIM[u] = new Image(); im.src = u }
+    return im.complete !== false && im.width ? im : null;
+  }
+  // (옛 손) 편 손가락 끝마디 그림 — 지금은 쓰지 않음
   const OPEN = {};
   function drawOpen(ctx, op, ox, oy, part) {
     if (typeof Image === 'undefined') return; let im = OPEN[op[2]]; if (!im) { im = OPEN[op[2]] = new Image(); im.src = op[2] }
