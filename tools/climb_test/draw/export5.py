@@ -31,24 +31,27 @@ def clean(e):
     for c in comps[1:]:
         for (y, x) in c: e[y, x, 3] = 0
     return e
-n = 0
-for legs in 'NRL':
-    for lk in ['idle', 'arm1', 'arm2', 'arm3', 'arm4', 'arm5', 'arm6', 'arm7']:
-        bk = f'{legs}-{lk}-idle'
-        if bk not in d['poses']: continue
-        dots = A.todots(img(bk))
-        for nk, (E, H) in NEW.items():
-            e = dots.copy()
-            for y in range(0, 28):
-                for x in range(60, e.shape[1]):
-                    if e[y, x, 3] and tuple(e[y, x, :3]) not in HAIR: e[y, x, 3] = 0
-            A.seg_paint(e, (61.5, 30), E, 4.2, 3.6); A.seg_paint(e, E, H, 3.6, 3.0); A.hand(e, H, np.array(H) - np.array(E))
-            e = clean(e); im = A.topx(e)
-            t = [list(p) if p else None for p in d['poses'][bk]['tips']]; t[2] = [round(H[0] * 2 + 1, 2), round(H[1] * 2 - 1, 2)]
-            k = f'{legs}-{lk}-{nk}'; d['poses'][k] = {'tips': t, 'label': 'base', 'name': NAME[nk]}; d['img'][k] = uri(im)
-            tf = [None if p is None else [round(W - p[0], 2), p[1]] for p in t]
-            d['poses'][k + '-f'] = {'tips': [tf[2], tf[3], tf[0], tf[1]], 'label': 'base', 'name': NAME[nk]}; d['img'][k + '-f'] = uri(im.transpose(0)); n += 2
-js = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
-open('/home/claude/ctest2/data.js', 'w').write('const CLIMB_DATA=' + js + ';\n')
-open('/home/claude/ctest2/data_node.js', 'w').write('module.exports=' + js + ';\n')
-print('added', n, 'total', len(d['poses']), round(len(js) / 1e6, 2), 'MB')
+def main():
+  n = 0
+  for legs in 'NRL':
+      for lk in ['idle', 'arm1', 'arm2', 'arm3', 'arm4', 'arm5', 'arm6', 'arm7']:
+          bk = f'{legs}-{lk}-idle'
+          if bk not in d['poses']: continue
+          dots = A.todots(img(bk))
+          for nk, (E, H) in NEW.items():
+              e = dots.copy()
+              for y in range(0, 28):
+                  for x in range(60, e.shape[1]):
+                      if e[y, x, 3] and tuple(e[y, x, :3]) not in HAIR: e[y, x, 3] = 0
+              A.seg_paint(e, (61.5, 30), E, 4.2, 3.6); A.seg_paint(e, E, H, 3.6, 3.0); A.hand(e, H, np.array(H) - np.array(E))
+              e = clean(e); im = A.topx(e)
+              t = [list(p) if p else None for p in d['poses'][bk]['tips']]; t[2] = [round(H[0] * 2 + 1, 2), round(H[1] * 2 - 1, 2)]
+              k = f'{legs}-{lk}-{nk}'; d['poses'][k] = {'tips': t, 'label': 'base', 'name': NAME[nk]}; d['img'][k] = uri(im)
+              tf = [None if p is None else [round(W - p[0], 2), p[1]] for p in t]
+              d['poses'][k + '-f'] = {'tips': [tf[2], tf[3], tf[0], tf[1]], 'label': 'base', 'name': NAME[nk]}; d['img'][k + '-f'] = uri(im.transpose(0)); n += 2
+  js = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
+  open('/home/claude/ctest2/data.js', 'w').write('const CLIMB_DATA=' + js + ';\n')
+  open('/home/claude/ctest2/data_node.js', 'w').write('module.exports=' + js + ';\n')
+  print('added', n, 'total', len(d['poses']), round(len(js) / 1e6, 2), 'MB')
+
+if __name__ == "__main__": main()

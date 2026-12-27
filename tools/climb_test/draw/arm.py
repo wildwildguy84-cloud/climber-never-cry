@@ -32,3 +32,14 @@ def hand(d, H, u):
             if 0 <= y < d.shape[0] and 0 <= x < d.shape[1]: d[y, x, :3] = SK['hi2'] if b > -0.6 else SK['base']; d[y, x, 3] = 255
     for a in (-1.2, -0.2, 0.8):
         q = H + n * a + u * 2.0; x, y = int(q[0]), int(q[1]); d[y, x, :3] = SK['hand']; d[y, x, 3] = 255
+SH = {'out': (42, 41, 42), 'dark': (64, 62, 66), 'mid': (78, 80, 77), 'hi': (106, 104, 103), 'red': (226, 125, 84), 'sole': (38, 31, 55)}
+def shoe(d, F, u, heel=True):
+    """신발: 다리 끝 F에서 방향 u로, 어두운 회색 덩어리. heel이면 뒤꿈치가 F(홀드에 거는 곳)."""
+    F = np.array(F, float); u = np.array(u, float) / np.hypot(*u); n = np.array([-u[1], u[0]])
+    for a in np.linspace(-2.0, 2.0, 15):
+        for b in np.linspace(-1.6, 2.8, 17):
+            q = F + n * a + u * b; x, y = int(q[0]), int(q[1])
+            if not (0 <= y < d.shape[0] and 0 <= x < d.shape[1]): continue
+            c = SH['out'] if abs(a) > 1.5 or b > 2.4 or b < -1.3 else SH['hi'] if (a < -0.5 and b < 1.2) else SH['mid'] if a < 0.5 else SH['dark']
+            if -0.8 < b < 0.3 and a > 0.7: c = SH['red']
+            d[y, x, :3] = c; d[y, x, 3] = 255
