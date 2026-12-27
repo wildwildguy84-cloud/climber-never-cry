@@ -7,8 +7,11 @@ ys, xs = np.mgrid[0:CH, 0:CW]
 def HIP(side):   # build.HIPCUT과 같은 모양, 넓은 캔버스(골반 180,175)
     return ((side * (xs - CX) > 24) & (ys > 128)) | ((side * (xs - CX) > 3) & (ys > 206))
 SYMB = L.pad(B.SYM)
-def swapleg(W, side):
-    a = W.copy(); r = HIP(side); a[r] = 0; m = r & (SYMB[..., 3] > 0); a[m] = SYMB[m]; return a
+def swapleg(W, side, keep=None):
+    # keep: 바꿔 끼운 팔 그림 픽셀. 엉덩이 아래로 내려온 팔(팔꿈치·손)은 지우지 않는다 (지우면 팔이 끊긴다)
+    a = W.copy(); r = HIP(side)
+    if keep is not None: r = r & ~keep
+    a[r] = 0; m = r & (SYMB[..., 3] > 0); a[m] = SYMB[m]; return a
 DN = {1: L.DN_R, -1: L.DN_L}
 NAME = {'stem': '스테밍', 'leg1': '한발서기', 'leg2': '한발서기'}
 def build(only=None):
@@ -19,8 +22,10 @@ def build(only=None):
         for suf, v in variants:
             if suf: big, tl, tr = v
             else: big = v
+            orig = X.big_canvas(k)
+            keep = ((big != orig).any(-1) & (big[..., 3] > 0)) if suf else None   # 팔을 바꿔 끼운 자리
             for side, limb in ((1, 1), (-1, 3)):
-                a = swapleg(big, side)
+                a = swapleg(big, side, keep)
                 t = [None if s is None else L.tip(a, *s) for s in spec]
                 t[limb] = L.tip(a, *DN[side])
                 if suf: t[0] = (np.array(tl) + (60, 0)) * B.K; t[2] = (np.array(tr) + (60, 0)) * B.K
