@@ -59,7 +59,7 @@
       if (eo) { dx = Math.round(eo.dx); dy = Math.round(eo.dy) }   // 어드민에서 다리를 고쳤으면 고친 발목 자리에 그대로 그린다
       else if (h) {   // 신발 밑창은 그려진 홀드의 윗면에 맞춘다
         const ht = img.holdTop && img.holdTop[holdIndex(h, img.holds.length)], top = ht ? ht[1] - 11 : 0;
-        dx = Math.round(h[0] - (tp[0] + off[0])); dy = Math.round(h[1] + top - (tp[1] + off[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 }
+        dx = Math.round(h[0] - (tp[0] + off[0])); dy = Math.round(h[1] + top - (tp[1] - ((CD && CD.footLift) || 0) + off[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 }
       }
       const rows = sh[2] ? SHOE : SHOE.map(r => r.split('').reverse().join('')), x0 = sx(off[0] + sh[0] + dx), y0 = sy(off[1] + sh[1] + dy);
       if (eo && eo.a) { shoeRot(ctx, rows, x0, y0, sh[2] ? 9 : 4, 1, eo.a); continue }
