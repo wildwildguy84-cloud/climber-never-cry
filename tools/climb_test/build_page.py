@@ -3,6 +3,7 @@
 import re, subprocess, sys, time
 src = sys.argv[1]; ver_out = sys.argv[2]
 h = open(src, encoding='utf-8').read()
+h = re.sub(r"<script>/\*ver\*/.*?</script>", "", h, flags=re.S)   # 지난 판 번호 확인 스크립트는 빼고 다시 넣는다
 build = time.strftime('%m%d-%H%M%S', time.gmtime())
 parts = re.split(r'(<script>|</script>)', h)
 bodies = [i for i, p in enumerate(parts) if i > 0 and parts[i - 1] == '<script>']

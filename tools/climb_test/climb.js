@@ -7,7 +7,9 @@
   const HASGEN = KEYS.some(k => P[k].gen);
   const KEYS_GEN = (typeof process !== 'undefined' && process.env && process.env.GENALL) ? KEYS : (HASGEN ? KEYS.filter(k => P[k].gen) : KEYS);   // 벽을 까는 길잡이가 쓰는 자세(예전 164가지)
   let GENONLY = false;
-  const TOL = [5, 8, 5, 8];            // 손은 5px, 발은 8px 안에 닿아 있어야 한다
+  const TOL0 = [5, 8, 5, 8];            // 손은 5px, 발은 8px 안에 닿아 있어야 한다
+  const TOLP = (typeof process !== 'undefined' && process.env && process.env.TOLP) ? JSON.parse(process.env.TOLP) : [7, 10, 7, 10];   // 사람이 직접 고를 때: 손 7px·발 10px (홀드 그림 폭 30px 안)
+  let TOL = TOL0;
   const SNAP = [5, 7.5, 5, 7.5];       // 가까운 홀드를 같이 쓸 때 허용
   let SNAPF = (typeof process !== 'undefined' && process.env && process.env.SNAPF) ? JSON.parse(process.env.SNAPF) : [9, 11, 9, 11];        // 벽에 깔린 홀드를 딛을 때 허용 (홀드 그림 폭 30px 안)
   const MAXBASE = 6;                   // 기본 오르기는 6번까지 연속, 다른 동작은 바로 이어서 나오지 않는다
@@ -173,7 +175,7 @@
     return e;
   }
   function reachable(st, wall) {
-    const was = FREE; FREE = true;
+    const was = FREE; FREE = true; TOL = TOLP;
     const byHold = new Map();
     for (const s of steps(st, wall)) {
       const h = s.holds[s.moved[0]], key = s.moved[0] + ':' + h[0] + ',' + h[1];
@@ -183,7 +185,7 @@
     const out = [];
     const future = (x, d, b) => { if (d === 0) return true; if (b.n-- <= 0) return true; for (const y of steps(x, wall).slice(0, 4)) if (future(advance(x, y), d - 1, b)) return true; return false };
     for (const { s } of byHold.values()) if (future(advance(st, s), 3, { n: 40 })) out.push(s);   // 가면 몇 수 안에 막히는 곳은 뺀다
-    FREE = was;
+    FREE = was; TOL = TOL0;
     return out;
   }
   // 갈 곳이 없을 때 차례로: 되돌아가기 허용 → 조금 더 먼 홀드까지 → 그래도 없으면 새 홀드 하나
