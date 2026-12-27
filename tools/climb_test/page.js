@@ -24,7 +24,7 @@
     document.getElementById('n').textContent = moves + '번';
   }
   let toastT = 0, toastMsg = '';
-  const BTW_MS = 110;   // 올라서기 사이 프레임 한 장을 보여 주는 시간
+  const BTW_MS = 200;   // 올라서기 사이 프레임 한 장을 보여 주는 시간 (사용자가 0.2초로 정함)
   function pick(c) {
     const from = S.st.off.slice();
     const fr = C.betweenFrames(S.st, c);   // 다리 드는 중 → 몸 일으키는 중 (원본 자세 그림, 손은 홀드에)
