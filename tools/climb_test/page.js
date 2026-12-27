@@ -7,7 +7,7 @@
   C.holdImgs.forEach((u, i) => load(u, im => img.holds[i] = im));
   load(window.WALL_SRC, im => img.wall = im);
   let S = null, moves = 0, busy = false;
-  const NAME = { base: '기본 오르기', stem: '스테밍', cross: '크로스', leg1: '한 발 서기', leg2: '한 발 서기', leg3: '두 발 모으기', leg4: '무릎 올리기', leg5: '무릎 올리기', leg6: '무릎 올리기', stemh: '스테밍 준비', leg1h: '한 발 서기 준비', leg2h: '한 발 서기 준비' };
+  const NAME = { base: '기본 오르기', stem: '스테밍', cross: '크로스', leg1: '한 발 서기', leg2: '한 발 서기', leg3: '두 발 모으기', leg4: '무릎 올리기', leg5: '무릎 올리기', leg6: '무릎 올리기', stemh: '스테밍 준비', leg1h: '한 발 서기 준비', leg2h: '한 발 서기 준비', drop: '드롭니' };
   // 벽에는 홀드가 미리 쫙 깔려 있다. 길잡이가 규칙대로 먼저 올라가며 오를 길을 깔고, 사이사이를 홀드로 채운다.
   // 사람은 깔린 홀드만 딛는다. 위로 올라가면 화면 밖 위쪽으로 이어서 깐다.
   let F = null;
