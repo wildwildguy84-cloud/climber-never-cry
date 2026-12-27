@@ -82,6 +82,7 @@
   }
   cv.addEventListener('pointerdown', e => {
     if (!S || busy || planning) return;
+    if (window.CLIMB_ADMIN && CLIMB_ADMIN.paused) return;   // 어드민에서 멈춘 동안은 홀드를 찍지 않는다
     const [wx, wy] = toWorld(e.clientX, e.clientY);
     // 반짝이는 홀드(갈 곳이 없을 때만 나옴)를 눌렀으면 그 수를 바로
     let best = null, bd = 34;
@@ -95,7 +96,7 @@
   });
   document.getElementById('reset').onclick = reset;
   { const tip = document.getElementById('tip'); if (tip && window.CLIMB_BUILD) tip.textContent += ' · 판 ' + window.CLIMB_BUILD; }   // 폰에서 어느 판인지 보이게
-  window.__climbTest = { get S() { return S } };   // 자동 시험용
+  window.__climbTest = { get S() { return S } }; window.__climbImg = img;   // 자동 시험용
   let last = performance.now();
   function frame(t) {
     const dt = Math.min(50, t - last); last = t;

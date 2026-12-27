@@ -52,12 +52,15 @@
     ctx.drawImage(sp, sx(off[0]), sy(off[1]));
     // 신발: 그림에 굽지 않고, 딛은 홀드 윗면에 앞꿈치 밑창을 딱 맞춰 그린다(뜨지도 파고들지도 않게). 발목이 조금 떠 있으면 발목을 이어 그린다
     const CD = typeof CLIMB_DATA !== 'undefined' ? CLIMB_DATA : root.CLIMB_DATA; const P = CD && CD.poses[S.st.pose];
+    const EO = root.CLIMB_EDITOFF ? root.CLIMB_EDITOFF(S.st.pose) : null;
     if (P && P.shoes) for (const m of [1, 3]) {
       const sh = P.shoes[m], tp = P.tips[m]; if (!sh || !tp) continue;
-      const h = S.st.holds[m]; let dx = 0, dy = 0;
-      if (h) { dx = Math.round(h[0] - (tp[0] + off[0])); dy = Math.round(h[1] - (tp[1] + off[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 } }
+      const h = S.st.holds[m]; let dx = 0, dy = 0; const eo = EO && EO[m];
+      if (eo) { dx = Math.round(eo.dx); dy = Math.round(eo.dy) }   // 어드민에서 다리를 고쳤으면 고친 발목 자리에 그대로 그린다
+      else if (h) { dx = Math.round(h[0] - (tp[0] + off[0])); dy = Math.round(h[1] - (tp[1] + off[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 } }
       const rows = sh[2] ? SHOE : SHOE.map(r => r.split('').reverse().join('')), x0 = sx(off[0] + sh[0] + dx), y0 = sy(off[1] + sh[1] + dy);
-      if (dy > 0) {   // 신발을 내린 만큼 발목(살)을 이어 그린다
+      if (eo && eo.a) { shoeRot(ctx, rows, x0, y0, sh[2] ? 9 : 4, 1, eo.a); continue }
+      if (dy > 0 && !eo) {   // 신발을 내린 만큼 발목(살)을 이어 그린다
         const r1 = rows[1]; for (let i = 0; i < r1.length; i++) { const ch = r1[i]; if (ch === '.') continue; ctx.fillStyle = ch === 'K' ? '#ec9f75' : '#9d4a42'; ctx.fillRect(x0 + i, y0 - dy + 1, 1, dy) }
       }
       for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const ch = rows[j][i]; if (ch === '.') continue; ctx.fillStyle = SHOE_C[ch]; ctx.fillRect(x0 + i, y0 + j, 1, 1) }
@@ -67,9 +70,18 @@
       const hd = P.hands[m]; if (!hd) continue;
       const h = S.st.holds[m]; let g = (root.CLIMB_GRIP && root.CLIMB_GRIP !== 'auto') ? root.CLIMB_GRIP : null;
       if (!g) g = h && img.holds.length ? GRIP_OF[Math.floor(holdIndex(h, img.holds.length) / 8)] || 'half' : 'half';
-      drawGrip(ctx, g, hd, sx(off[0]), sy(off[1]));
+      const he = EO && EO[m]; drawGrip(ctx, g, hd, sx(off[0]) + (he ? Math.round(he.dx) : 0), sy(off[1]) + (he ? Math.round(he.dy) : 0));
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  // 발목에서 돌린 신발 (어드민): 새 자리 픽셀마다 원래 신발 그림 어디서 왔는지 찾아 칠한다
+  function shoeRot(ctx, rows, x0, y0, ax, ay, deg) {
+    const a = -deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), hh = rows.length, ww = rows[0].length;
+    for (let y = -6; y < hh + 6; y++) for (let x = -6; x < ww + 6; x++) {
+      const u = x - ax, v = y - ay, sxx = Math.round(ax + u * c - v * s), syy = Math.round(ay + u * s + v * c);
+      if (syy < 0 || syy >= hh || sxx < 0 || sxx >= ww) continue; const ch = rows[syy][sxx]; if (ch === '.') continue;
+      ctx.fillStyle = SHOE_C[ch]; ctx.fillRect(x0 + x, y0 + y, 1, 1);
+    }
   }
   const GRIP_OF = ['half', 'half', 'pinch', 'claw', 'pocket'];   // 홀드 그림 8개씩: 0~15 둥근·납작, 16~23 세로, 24~31 얇은 모서리, 32~39 구멍
   const HC = { o: '#9d4a42', s: '#cc7864', k: '#ec9f75', K: '#f7b885', H: '#facd96', W: '#f8dab4' };
