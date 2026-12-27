@@ -10,16 +10,16 @@
   function draw(ctx, S, img, t) {
     // S: {st, wall, cand, tween:{from:[x,y], to:[x,y], a:0..1}, cam:[x,y]}
     ctx.imageSmoothingEnabled = false;
-    ctx.setTransform(Z, 0, 0, Z, W / 2 * (1 - Z), H * 0.6 * (1 - Z));
+    ctx.setTransform(Z, 0, 0, Z, 0, 0);   // 도트 경계가 늘 짝수 픽셀에 오게 (화면에서 도트 크기가 고르게)
     const cx = ev(Math.round(S.cam[0])), cy = ev(Math.round(S.cam[1]));
-    const sx = x => ev(Math.round(x - cx + W / 2)), sy = y => ev(Math.round(y - cy + H * 0.6));
+    const sx = x => ev(Math.round(x - cx + W / 2 / Z)), sy = y => ev(Math.round(y - cy + H * 0.6 / Z));
     // 벽
     const wall = img.wall, tw = wall.width;
     const ox = ((sx(0) % tw) + tw) % tw - tw, oy = ((sy(0) % tw) + tw) % tw - tw;
-    for (let y = oy; y < H; y += tw) for (let x = ox; x < W; x += tw) ctx.drawImage(wall, x, y);
+    for (let y = oy; y < H / Z; y += tw) for (let x = ox; x < W / Z; x += tw) ctx.drawImage(wall, x, y);
     // 홀드 (자리로 모양·색이 정해진다)
     for (const h of S.wall) {
-      const hx = sx(h[0]), hy = sy(h[1]); if (hx < -40 || hx > W + 40 || hy < -40 || hy > H + 40) continue;   // 화면 밖 홀드는 안 그린다
+      const hx = sx(h[0]), hy = sy(h[1]); if (hx < -40 || hx > W / Z + 40 || hy < -40 || hy > H / Z + 40) continue;   // 화면 밖 홀드는 안 그린다
       const hi = img.holds[holdIndex(h, img.holds.length)];
       const isHand = h.hand; const dy = 4;
       const ht = img.holdTop && img.holdTop[holdIndex(h, img.holds.length)];   // 홀드 윗면 가운데를 홀드 자리에 맞춘다 (손발이 윗면에 닿게)

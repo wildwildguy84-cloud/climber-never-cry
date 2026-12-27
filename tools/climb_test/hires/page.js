@@ -1,6 +1,19 @@
 // 시험판 화면: 반짝이는 홀드를 누르면 그 손발이 옮겨 가고, 몸이 자세를 바꿔 따라온다. 홀드는 움직이지 않는다.
 (function () {
-  const C = window.CLIMB, Dr = window.CLIMB_DRAW, cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const C = window.CLIMB, Dr = window.CLIMB_DRAW, cv = document.getElementById('cv');
+  // 게임은 390×700 버퍼에 그리고(도트 하나 = 2픽셀), 화면 캔버스에는 폰 화면 배율에 맞춰 도트 하나를 정수 픽셀로 옮겨 그린다 (번지거나 들쭉날쭉하지 않게)
+  const buf = (typeof document !== 'undefined' && document.createElement && cv.style) ? document.createElement('canvas') : cv; if (buf !== cv) { buf.width = Dr.W; buf.height = Dr.H }
+  const ctx = buf.getContext('2d'), vctx = buf !== cv ? cv.getContext('2d') : null; const VIEW = { d: 2, ox: 0, oy: 0 };
+  function fit() {
+    if (!vctx) return; const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+    const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr)); if (cv.width !== w) cv.width = w; if (cv.height !== h) cv.height = h;
+    const d = Math.max(1, Math.floor(Math.min(w / (Dr.W / Dr.Z), h / (Dr.H / Dr.Z)))); VIEW.d = d; VIEW.ox = Math.floor((w - Dr.W / Dr.Z * d) / 2); VIEW.oy = Math.floor((h - Dr.H / Dr.Z * d) / 2);
+  }
+  function present() {
+    if (!vctx) return; fit(); vctx.imageSmoothingEnabled = false; vctx.fillStyle = '#1a1626'; vctx.fillRect(0, 0, cv.width, cv.height);
+    vctx.drawImage(buf, VIEW.ox, VIEW.oy, Dr.W / Dr.Z * VIEW.d, Dr.H / Dr.Z * VIEW.d);
+  }
+  window.__climbView = { buf, VIEW, cv };
   const img = { pose: {}, holds: [], wall: null, holdTop: (window.CLIMB_DATA && CLIMB_DATA.holdTop) || null }; let loading = 0;
   function load(src, cb) { loading++; const im = new Image(); im.onload = () => { loading--; cb(im) }; im.src = src }
   for (const k of C.KEYS) load(C.img[k], im => img.pose[k] = im);
@@ -45,7 +58,9 @@
     refresh();
   }
   function toWorld(px, py) {
-    const r = cv.getBoundingClientRect(), x = (px - r.left) / r.width * Dr.W, y = (py - r.top) / r.height * Dr.H;
+    const r = cv.getBoundingClientRect(); let x, y;
+    if (vctx) { const dx = (px - r.left) * cv.width / r.width, dy = (py - r.top) * cv.height / r.height; x = (dx - VIEW.ox) / VIEW.d * Dr.Z; y = (dy - VIEW.oy) / VIEW.d * Dr.Z }
+    else { x = (px - r.left) / r.width * Dr.W; y = (py - r.top) / r.height * Dr.H }
     const cx = Dr.ev(Math.round(S.cam[0])), cy = Dr.ev(Math.round(S.cam[1]));
     return [(x - Dr.W / 2) / Dr.Z + cx, (y - Dr.H * 0.6) / Dr.Z - 4 + cy];
   }
@@ -102,7 +117,7 @@
         if (p < 1) { const dy = Dr.ev(Math.round(4 * Math.sin(Math.PI * p))); if (dy) D = Object.assign({}, S, { st: Object.assign({}, S.st, { off: [S.st.off[0], S.st.off[1] + dy] }) }) }
         else S.settle = null;
       }
-      Dr.draw(ctx, D, img, t);
+      Dr.draw(ctx, D, img, t); present();
       const tt = t - toastT; const el = document.getElementById('toast');
       el.textContent = toastMsg; el.style.opacity = tt < 900 ? 1 : 0;
     }
