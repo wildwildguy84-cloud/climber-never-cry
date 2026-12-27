@@ -13,13 +13,13 @@
   let F = null;
   function reset() {
     const s = C.start();
-    C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -500, 3000); C.setFixed(true);
+    C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -500, 3000, 1500); C.setFixed(true);
     S = { anim: null, target: null, st: s.st, wall: F.holds, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; plan = []; refresh();
   }
   function refresh() {
     busy = true;
     setTimeout(() => {
-      if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 900) C.extendField(F, S.st.off[1] - 1300, 150);
+      if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 900) C.extendField(F, S.st.off[1] - 1300, 150, 120);
       S.wall = F.holds;
       S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
       if (!C.reachable(S.st, F.holds).length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
@@ -104,6 +104,6 @@
     }
     requestAnimationFrame(frame);
   }
-  const wait = setInterval(() => { if (!loading) { clearInterval(wait); reset() } }, 30);
+  const wait = setInterval(() => { if (!loading) { clearInterval(wait); const el = document.getElementById('toast'); el.textContent = '벽에 홀드를 까는 중…'; el.style.opacity = 1; setTimeout(reset, 30) } }, 30);
   requestAnimationFrame(frame);
 })();

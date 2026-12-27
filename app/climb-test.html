@@ -300,6 +300,11 @@ const CLIMB_DATA={"poses":{"N-arm5-arm5":{"tips":[[64.45,10.01],[143.86,166.29],
     FIXED = prev;
     w.trail = w.trail || [];
     if (!ch.length) {
+      w.fails = (w.fails || 0) + 1;
+      if (w.fails > 6) {   // 오래 막히면 가장 높이 오른 길잡이 자리에서 다시 (같은 자리 맴돌기 방지)
+        const lead = F.walkers.filter(x => x !== w).sort((a, b) => a.st.off[1] - b.st.off[1])[0];
+        if (lead && lead.st.off[1] < w.st.off[1]) { w.st = lead.st; w.trail = []; w.fails = 0; return }
+      }
       const back = Math.min(w.trail.length, 2 + Math.floor(F.rnd() * 4));
       for (let i = 0; i < back; i++) {
         const t = w.trail.pop();
@@ -313,6 +318,7 @@ const CLIMB_DATA={"poses":{"N-arm5-arm5":{"tips":[[64.45,10.01],[143.86,166.29],
     const added = [];
     for (const c of ch) for (const m of c.moved) { const h = c.holds[m]; if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { F.holds.push(h); added.push(h) } }
     w.trail.push({ st: w.st, added }); if (w.trail.length > 40) w.trail.shift();
+    if (s.off[1] < (w.best === undefined ? 1e9 : w.best)) { w.best = s.off[1]; w.fails = 0 }
     w.st = advance(w.st, s);
   }
   function fill(F, y0, y1) {   // y0 > y1 (위로 갈수록 작다)
@@ -322,9 +328,9 @@ const CLIMB_DATA={"poses":{"N-arm5-arm5":{"tips":[[64.45,10.01],[143.86,166.29],
       if (F.holds.every(q => FAR(p[0] - q[0], p[1] - q[1]) >= 1.1)) F.holds.push(p);
     }
   }
-  function extendField(F, topY, maxMoves = 400) {   // topY: 이 높이(음수)까지 길잡이를 올린다
-    let n = 0;
-    while (n < maxMoves) {
+  function extendField(F, topY, maxMoves = 400, maxMs = 1e9) {   // topY: 이 높이(음수)까지 길잡이를 올린다 (maxMs 넘으면 다음에 이어서)
+    let n = 0; const t0 = Date.now();
+    while (n < maxMoves && Date.now() - t0 < maxMs) {
       const lag = F.walkers.filter(w => w.st.off[1] > topY); if (!lag.length) break;
       for (const w of lag) { walkOnce(F, w); n++ }
     }
@@ -408,13 +414,13 @@ const CLIMB_DATA={"poses":{"N-arm5-arm5":{"tips":[[64.45,10.01],[143.86,166.29],
   let F = null;
   function reset() {
     const s = C.start();
-    C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -500, 3000); C.setFixed(true);
+    C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -500, 3000, 1500); C.setFixed(true);
     S = { anim: null, target: null, st: s.st, wall: F.holds, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; plan = []; refresh();
   }
   function refresh() {
     busy = true;
     setTimeout(() => {
-      if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 900) C.extendField(F, S.st.off[1] - 1300, 150);
+      if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 900) C.extendField(F, S.st.off[1] - 1300, 150, 120);
       S.wall = F.holds;
       S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
       if (!C.reachable(S.st, F.holds).length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
@@ -499,7 +505,7 @@ const CLIMB_DATA={"poses":{"N-arm5-arm5":{"tips":[[64.45,10.01],[143.86,166.29],
     }
     requestAnimationFrame(frame);
   }
-  const wait = setInterval(() => { if (!loading) { clearInterval(wait); reset() } }, 30);
+  const wait = setInterval(() => { if (!loading) { clearInterval(wait); const el = document.getElementById('toast'); el.textContent = '벽에 홀드를 까는 중…'; el.style.opacity = 1; setTimeout(reset, 30) } }, 30);
   requestAnimationFrame(frame);
 })();
 
