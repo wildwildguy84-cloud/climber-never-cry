@@ -5,6 +5,8 @@
   const Z = 2;   // 화면을 두 배로 당겨 보여 준다
   const SHOE = [".......OOOO...", "......OKKKKO..", ".....ODHHMDDO.", "....ORLLRDMDO.", "...ORLRRRrDDO.", "..ORLRRRrrDDDO", ".ORRRRRrrrDDDO", "OMRRRrrrrDDDDO", "OMMMMDDDDDDDDO", "OSSSSSSSSSSSSO", ".OOOOOOOOOOOO."];
   const SHOE_C = { O: '#2a292a', D: '#403e42', M: '#4e504d', H: '#6a6867', R: '#cf513f', L: '#e27d54', r: '#93341e', S: '#261f37', K: '#ec9f75' };
+  const SHOE_TIP = ["........OOOO..", ".......OKKKKO.", "......ODHHMDDO", ".....ORLLRDMDO", "....ORLRRRrDDO", "...ORLRRRrrDDO", "..ORRRRRrrDDSO", ".ORRRRrrrDSSO.", "ORRRrrrrSSOO..", "OMMMDSSSOO....", "OSSSSOOO......", ".OOOO........."];   // 작은 홀드에 앞꿈치로 (뒤꿈치 3칸 들기)
+  const SHOE_SMEAR = [".......OOOO...", "......OKKKKO..", ".....ODHHMDDO.", "...OORLLRDMDO.", ".OORLRRRRrDDO.", "ORLRRRRrrrDDDO", "OMRRRRrrrrDDDO", "OSMMRrrrrDDDDO", ".OSSMMDDDDDDDO", "..OOSSSSSSSSSO", "....OOOSSSSSSO", ".......OOOOOO."];   // 큰 홀드에 밑창 넓게 (뒤꿈치 2칸 낮추기)
   function holdIndex(h, n) { const k = (Math.round(h[0]) * 73856093) ^ (Math.round(h[1]) * 19349663); return ((k % n) + n) % n }
   const PEL = [102.6, 99.75];   // 자세 그림 안의 골반 자리
   function draw(ctx, S, img, t) {
@@ -61,7 +63,10 @@
         const ht = img.holdTop && img.holdTop[holdIndex(h, img.holds.length)], top = ht ? ht[1] - 11 : 0;
         dx = Math.round(h[0] - (tp[0] + off[0])); dy = Math.round(h[1] + top - (tp[1] - ((CD && CD.footLift) || 0) + off[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 }
       }
-      const rows = sh[2] ? SHOE : SHOE.map(r => r.split('').reverse().join('')), x0 = sx(off[0] + sh[0] + dx), y0 = sy(off[1] + sh[1] + dy);
+      // 확정된 발 3가지 (12-27): 'tip' 높이 올린 다리=뒤꿈치 든 신발, 'smear' 옆으로 벌린 다리=뒤꿈치 낮춘 신발, 'out' 안쪽으로 돌린 다리=뒤집어 바깥 모서리. 발목 구멍과 밑창 맨 아래 줄은 기본 신발 자리 그대로
+      const V = sh[3], SB = V === 'tip' ? SHOE_TIP : V === 'smear' ? SHOE_SMEAR : SHOE, lf = V === 'out' ? !sh[2] : sh[2];
+      const vdx = V === 'tip' ? (sh[2] ? -1 : 1) : V === 'out' ? (sh[2] ? 4 : -4) : 0, vdy = (V === 'tip' || V === 'smear') ? -1 : 0;
+      const rows = lf ? SB : SB.map(r => r.split('').reverse().join('')), x0 = sx(off[0] + sh[0] + dx) + vdx, y0 = sy(off[1] + sh[1] + dy) + vdy;
       if (eo && eo.a) { shoeRot(ctx, rows, x0, y0, sh[2] ? 9 : 4, 1, eo.a); continue }
       if (dy > 0 && !eo) {   // 신발을 내린 만큼 발목(살)을 이어 그린다
         const r1 = rows[1]; for (let i = 0; i < r1.length; i++) { const ch = r1[i]; if (ch === '.') continue; ctx.fillStyle = ch === 'K' ? '#ec9f75' : '#9d4a42'; ctx.fillRect(x0 + i, y0 - dy + 1, 1, dy) }
