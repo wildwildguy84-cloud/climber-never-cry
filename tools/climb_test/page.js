@@ -13,16 +13,16 @@
   let F = null;
   function reset() {
     const s = C.start();
-    C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -900, 3000); C.setFixed(true);
-    S = { anim: null, st: s.st, wall: F.holds, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; refresh();
+    C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -500, 3000); C.setFixed(true);
+    S = { anim: null, target: null, st: s.st, wall: F.holds, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; plan = []; refresh();
   }
   function refresh() {
     busy = true;
     setTimeout(() => {
       if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 900) C.extendField(F, S.st.off[1] - 1300, 150);
       S.wall = F.holds;
-      S.cand = C.reachable(S.st, F.holds);   // 손발이 닿는 홀드는 모두 반짝인다. 어느 쪽으로 갈지는 사람이 고른다
-      if (!S.cand.length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드 차례로
+      S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
+      if (!C.reachable(S.st, F.holds).length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
       busy = false; hud();
     }, 0);
   }
@@ -49,16 +49,31 @@
     const cx = Dr.ev(Math.round(S.cam[0])), cy = Dr.ev(Math.round(S.cam[1]));
     return [x + cx - Dr.W / 2, y - 4 + cy - Dr.H * 0.6];
   }
+  // 찍은 홀드까지 손발을 한 번에 하나씩 옮기며 찾아간다
+  let plan = [], planning = false;
+  function say(msg) { toastMsg = msg; toastT = performance.now() }
+  function goTo(hold) {
+    if (S.st.holds.some(h => h && Math.hypot(h[0] - hold[0], h[1] - hold[1]) < 1)) { say('이미 잡고 있는 홀드예요'); return }
+    planning = true; S.target = hold; plan = [];
+    setTimeout(() => {
+      const r = C.planTo(S.st, F.holds, hold, 1500);
+      planning = false;
+      if (r.path) { plan = r.path.slice(); if (plan.length > 1) say(plan.length + '수 만에 가요') }
+      else if (r.partial && r.partial.length) { plan = r.partial.slice(); say('끝까지는 손발이 안 닿아요. 갈 수 있는 데까지 갈게요') }
+      else { S.target = null; S.deny = { h: hold, t0: performance.now() }; say('지금 자리에서는 그 홀드까지 갈 길이 없어요') }
+    }, 0);
+  }
   cv.addEventListener('pointerdown', e => {
-    if (busy || !S.cand.length || (S.tween && S.tween.a < 1) || S.anim) return;
+    if (!S || busy || planning) return;
     const [wx, wy] = toWorld(e.clientX, e.clientY);
-    // 누른 자리에서 가장 가까운 홀드 (깔린 홀드 아무거나)
+    // 반짝이는 홀드(갈 곳이 없을 때만 나옴)를 눌렀으면 그 수를 바로
+    let best = null, bd = 34;
+    for (const c of S.cand) for (const m of c.moved) { const h = c.holds[m], d = Math.hypot(h[0] - wx, h[1] - wy); if (d < bd) { bd = d; best = c } }
+    if (best && !(S.tween && S.tween.a < 1) && !S.anim) { plan = []; S.target = null; pick(best); return }
     let hold = null, hd = 34;
     for (const q of F.holds) { const d = Math.hypot(q[0] - wx, q[1] - wy); if (d < hd) { hd = d; hold = q } }
     if (!hold) return;
-    const go = S.cand.filter(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1));
-    if (go.length) pick(go[0]);
-    else { S.deny = { h: hold, t0: performance.now() }; toastMsg = '지금 자세로는 손발이 닿지 않아요'; toastT = performance.now() }
+    plan = []; goTo(hold);   // 가는 중에 다른 홀드를 찍으면 지금 수가 끝난 뒤 새로 찾는다
   });
   document.getElementById('reset').onclick = reset;
   window.__climbTest = { get S() { return S } };   // 자동 시험용
@@ -67,6 +82,9 @@
     const dt = Math.min(50, t - last); last = t;
     if (!loading && S) {
       if (S.tween && S.tween.a < 1) S.tween.a = Math.min(1, S.tween.a + dt / 220);
+      const idle = !busy && !planning && !(S.tween && S.tween.a < 1) && !S.anim && !(S.settle && t < S.settle + SETTLE_MS);
+      if (idle && plan.length) { if (!S.nextAt) S.nextAt = t + 60; else if (t >= S.nextAt) { S.nextAt = 0; pick(plan.shift()); if (!plan.length) S.arrive = true } }
+      if (idle && !plan.length && S.arrive) { S.arrive = false; S.target = null }
       const tgt = [S.st.off[0] + Dr.PEL[0], S.st.off[1] + Dr.PEL[1] - 40];
       S.cam[0] += (tgt[0] - S.cam[0]) * Math.min(1, dt / 300); S.cam[1] += (tgt[1] - S.cam[1]) * Math.min(1, dt / 300);
       let D = S;

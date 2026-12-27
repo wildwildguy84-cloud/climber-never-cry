@@ -30,6 +30,11 @@
         ctx.fillRect(ev(Math.round(x + Math.cos(th) * rx)), ev(Math.round(y + Math.sin(th) * ry)), 2, 2);
       }
     }
+    // 찍은 홀드(가는 중): 금색 테두리
+    if (S.target) {
+      const h = S.target, x = sx(h[0]), y = sy(h[1]) + 4; ctx.fillStyle = (Math.floor(t / 200) % 2) ? '#f2c14e' : '#c99a2e';
+      for (let a = 0; a < 24; a++) { const th = a / 24 * Math.PI * 2; ctx.fillRect(ev(Math.round(x + Math.cos(th) * 18)), ev(Math.round(y + Math.sin(th) * 14)), 2, 2) }
+    }
     // 안 닿는 홀드를 눌렀을 때: 빨간 테두리가 잠깐 깜빡인다
     if (S.deny && t - S.deny.t0 < 500 && (Math.floor((t - S.deny.t0) / 125) % 2) === 0) {
       const h = S.deny.h, x = sx(h[0]), y = sy(h[1]) + 4; ctx.fillStyle = '#d0463c';
