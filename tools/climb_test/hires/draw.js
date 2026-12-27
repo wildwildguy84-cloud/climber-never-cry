@@ -23,7 +23,7 @@
       const hi = img.holds[holdIndex(h, img.holds.length)];
       const isHand = h.hand; const dy = 4;
       const ht = img.holdTop && img.holdTop[holdIndex(h, img.holds.length)];   // 홀드 윗면 가운데를 홀드 자리에 맞춘다 (손발이 윗면에 닿게)
-      if (ht) ctx.drawImage(hi, sx(h[0]) - Math.round(ht[0]), sy(h[1]) - ht[1]); else ctx.drawImage(hi, sx(h[0]) - 15, sy(h[1]) - 15 + dy);
+      ctx.drawImage(hi, sx(h[0]) - 15, sy(h[1]) - 15 + dy);   // 처음 고해상도 샘플처럼 홀드 가운데에 손발이 닿게 (사용자: 그때 홀드가 좋았다)
     }
     // 고를 수 있는 홀드: 은색 테두리가 깜빡인다 (2픽셀 도트)
     const blink = (Math.floor(t / 260) % 2) === 0;
@@ -57,7 +57,10 @@
       const sh = P.shoes[m], tp = P.tips[m]; if (!sh || !tp) continue;
       const h = S.st.holds[m]; let dx = 0, dy = 0; const eo = EO && EO[m];
       if (eo) { dx = Math.round(eo.dx); dy = Math.round(eo.dy) }   // 어드민에서 다리를 고쳤으면 고친 발목 자리에 그대로 그린다
-      else if (h) { dx = Math.round(h[0] - (tp[0] + off[0])); dy = Math.round(h[1] - (tp[1] + off[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 } }
+      else if (h) {   // 신발 밑창은 그려진 홀드의 윗면에 맞춘다
+        const ht = img.holdTop && img.holdTop[holdIndex(h, img.holds.length)], top = ht ? ht[1] - 11 : 0;
+        dx = Math.round(h[0] - (tp[0] + off[0])); dy = Math.round(h[1] + top - (tp[1] + off[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 }
+      }
       const rows = sh[2] ? SHOE : SHOE.map(r => r.split('').reverse().join('')), x0 = sx(off[0] + sh[0] + dx), y0 = sy(off[1] + sh[1] + dy);
       if (eo && eo.a) { shoeRot(ctx, rows, x0, y0, sh[2] ? 9 : 4, 1, eo.a); continue }
       if (dy > 0 && !eo) {   // 신발을 내린 만큼 발목(살)을 이어 그린다
@@ -70,7 +73,12 @@
       const hd = P.hands[m]; if (!hd) continue;
       const h = S.st.holds[m]; let g = (root.CLIMB_GRIP && root.CLIMB_GRIP !== 'auto') ? root.CLIMB_GRIP : null;
       if (!g) g = h && img.holds.length ? GRIP_OF[Math.floor(holdIndex(h, img.holds.length) / 8)] || 'half' : 'half';
-      const he = EO && EO[m]; drawGrip(ctx, g, hd, sx(off[0]) + (he ? Math.round(he.dx) : 0), sy(off[1]) + (he ? Math.round(he.dy) : 0));
+      const he = EO && EO[m], hx = sx(off[0]) + (he ? Math.round(he.dx) : 0), hy = sy(off[1]) + (he ? Math.round(he.dy) : 0);
+      // 뻗는 동안은 원본처럼 손가락을 다 편 손, 홀드에 닿으면 짧게 접혀 걸린다 (편 손 → 반쯤 → 접힘)
+      const gt = S.grab && S.grab[m], el = gt == null ? 1e9 : t - gt, op = hd[3];
+      if (op && el < 0) { drawOpen(ctx, op, hx, hy, 1); continue }
+      if (op && el < 90) { drawOpen(ctx, op, hx, hy, 0.5); continue }
+      drawGrip(ctx, g, hd, hx, hy);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -82,6 +90,14 @@
       if (syy < 0 || syy >= hh || sxx < 0 || sxx >= ww) continue; const ch = rows[syy][sxx]; if (ch === '.') continue;
       ctx.fillStyle = SHOE_C[ch]; ctx.fillRect(x0 + x, y0 + y, 1, 1);
     }
+  }
+  // 편 손가락 끝마디 그림 (자세 그림에서 떼어 둔 원본 픽셀)
+  const OPEN = {};
+  function drawOpen(ctx, op, ox, oy, part) {
+    if (typeof Image === 'undefined') return; let im = OPEN[op[2]]; if (!im) { im = OPEN[op[2]] = new Image(); im.src = op[2] }
+    if (!im.complete || !im.width) return; const w = im.width, h = im.height, hh = Math.max(1, Math.round(h * part)), sy0 = h - hh;
+    if (op[3]) { ctx.save(); ctx.translate(ox + op[0] + w, 0); ctx.scale(-1, 1); ctx.drawImage(im, 0, sy0, w, hh, 0, oy + op[1] + sy0, w, hh); ctx.restore() }
+    else ctx.drawImage(im, 0, sy0, w, hh, ox + op[0], oy + op[1] + sy0, w, hh);
   }
   const GRIP_OF = ['half', 'half', 'pinch', 'claw', 'pocket'];   // 홀드 그림 8개씩: 0~15 둥근·납작, 16~23 세로, 24~31 얇은 모서리, 32~39 구멍
   const HC = { o: '#9d4a42', s: '#cc7864', k: '#ec9f75', K: '#f7b885', H: '#facd96', W: '#f8dab4' };

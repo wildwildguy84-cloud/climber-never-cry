@@ -60,9 +60,11 @@ def regrip(a, tip, left=None):
         x += 1
     if not runs: return list(tip)
     lo, hi = min(r[0] for r in runs) - 1, max(r[1] for r in runs) + 1
+    y0c, x0c = max(0, yt - 2), max(0, lo); crop = np.zeros((fy + 1 - y0c, min(W, hi + 1) - x0c, 4), np.uint8)   # 편 손가락 끝마디 (뻗는 동안 화면에서 다시 그린다)
     for y in range(max(0, yt - 2), fy + 1):
         for xx in range(max(0, lo), min(W, hi + 1)):
-            if hand_px(y, xx): a[y, xx, 3] = 0
+            if hand_px(y, xx): crop[y - y0c, xx - x0c] = a[y, xx]; a[y, xx, 3] = 0
+    LAST['open'] = (x0c, y0c, crop)
     cx = sum((r[0] + r[1]) / 2 for r in runs) / len(runs)
     LAST['origin'] = (fy, runs, bool(left))
     return [round(cx + 0.5, 2), fy + 1.5]

@@ -49,6 +49,8 @@
   function pick(c) {
     const from = S.st.off.slice();
     const fr = C.betweenFrames(S.st, c);   // 다리 드는 중 → 몸 일으키는 중 (원본 자세 그림, 손은 홀드에)
+    const arrive = performance.now() + (fr.length ? fr.length * BTW_MS : 220);   // 손이 홀드에 닿는 때
+    S.grab = Object.assign({}, S.grab); for (const m of c.moved) if (m === 0 || m === 2) S.grab[m] = arrive;
     S.st = C.advance(S.st, c); S.cand = []; S.denyN = 0; moves++;
     if (fr.length) { S.anim = { frames: fr, t0: performance.now() }; S.tween = null }
     else { S.anim = null; S.tween = { from, to: c.off.slice(), a: 0 } }

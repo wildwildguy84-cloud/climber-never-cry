@@ -27,7 +27,7 @@ for legs in 'NRL':
             a2 = np.array(FX.fix(pc[k], legs)).copy()
             # 손은 홀드를 쥔 주먹으로, 신발은 또렷하게: 닿는 자리(손: 손가락이 감싸는 줄, 발: 밑창 아래)를 새 기준점으로
             hands = [None, None, None, None]
-            for i in (0, 2): tips[i] = HD.regrip(a2, tips[i]); o = HD.LAST.pop('origin', None); hands[i] = list(o) if o else None
+            for i in (0, 2): tips[i] = HD.regrip(a2, tips[i]); o = HD.LAST.pop('origin', None); op = HD.LAST.pop('open', None); hands[i] = (list(o) + [[op[0], op[1], uri(Image.fromarray(op[2], 'RGBA'))]]) if o and op else (list(o) if o else None)
             shoes = [None, None, None, None]
             tips[3] = list((SH.reshoe_raised if legs == 'L' else SH.reshoe)(a2, tips[3], True)); shoes[3] = list(SH.LAST.pop('origin', (0, 0, True)))
             tips[1] = list((SH.reshoe_raised if legs == 'R' else SH.reshoe)(a2, tips[1], False)); shoes[1] = list(SH.LAST.pop('origin', (0, 0, False)))
