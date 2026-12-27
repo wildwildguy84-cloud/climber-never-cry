@@ -1,0 +1,113 @@
+// 시험판 화면: 반짝이는 홀드를 누르면 그 손발이 옮겨 가고, 몸이 자세를 바꿔 따라온다. 홀드는 움직이지 않는다.
+(function () {
+  const C = window.CLIMB, Dr = window.CLIMB_DRAW, cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const img = { pose: {}, holds: [], wall: null }; let loading = 0;
+  function load(src, cb) { loading++; const im = new Image(); im.onload = () => { loading--; cb(im) }; im.src = src }
+  for (const k of C.KEYS) load(C.img[k], im => img.pose[k] = im);
+  C.holdImgs.forEach((u, i) => load(u, im => img.holds[i] = im));
+  load(window.WALL_SRC, im => img.wall = im);
+  let S = null, moves = 0, busy = false;
+  const NAME = { base: '기본 오르기', stem: '스테밍', cross: '크로스', leg1: '한 발 서기', leg2: '한 발 서기', leg3: '두 발 모으기', leg4: '무릎 올리기', leg5: '무릎 올리기', leg6: '무릎 올리기', stemh: '스테밍 준비', leg1h: '한 발 서기 준비', leg2h: '한 발 서기 준비', drop: '드롭니', hook: '힐훅', flag: '플래깅' };
+  // 벽에는 홀드가 미리 쫙 깔려 있다. 길잡이가 규칙대로 먼저 올라가며 오를 길을 깔고, 사이사이를 홀드로 채운다.
+  // 사람은 깔린 홀드만 딛는다. 위로 올라가면 화면 밖 위쪽으로 이어서 깐다.
+  let F = null;
+  function reset() {
+    const s = C.start();
+    C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -500, 3000, 1500); C.setFixed(true);
+    S = { anim: null, target: null, st: s.st, wall: F.holds, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; plan = []; refresh();
+  }
+  function refresh() {
+    busy = true;
+    setTimeout(() => {
+      if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 900) C.extendField(F, S.st.off[1] - 1300, 150, 120);
+      S.wall = F.holds;
+      S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
+      if (!C.reachable(S.st, F.holds).length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
+      busy = false; hud();
+    }, 0);
+  }
+  function hud() {
+    document.getElementById('h').textContent = (-S.st.off[1] / 30).toFixed(1) + 'm';
+    document.getElementById('n').textContent = moves + '번';
+  }
+  let toastT = 0, toastMsg = '';
+  const SETTLE_MS = 220;   // 내려앉았다가 버티는 데 걸리는 시간
+  const BTW_MS = 200;   // 올라서기 사이 프레임 한 장을 보여 주는 시간 (사용자가 0.2초로 정함)
+  function pick(c) {
+    const from = S.st.off.slice();
+    const fr = C.betweenFrames(S.st, c);   // 다리 드는 중 → 몸 일으키는 중 (원본 자세 그림, 손은 홀드에)
+    S.st = C.advance(S.st, c); S.cand = []; S.denyN = 0; moves++;
+    if (fr.length) { S.anim = { frames: fr, t0: performance.now() }; S.tween = null }
+    else { S.anim = null; S.tween = { from, to: c.off.slice(), a: 0 } }
+    // 손발이 홀드에 닿으면 몸무게가 실려 살짝(2도트) 내려앉았다가 버틴다
+    S.settle = performance.now() + (fr.length ? fr.length * BTW_MS : 220);
+    const lab = C.label(c.pose); toastMsg = NAME[lab] || ''; toastT = performance.now();
+    refresh();
+  }
+  function toWorld(px, py) {
+    const r = cv.getBoundingClientRect(), x = (px - r.left) / r.width * Dr.W, y = (py - r.top) / r.height * Dr.H;
+    const cx = Dr.ev(Math.round(S.cam[0])), cy = Dr.ev(Math.round(S.cam[1]));
+    return [(x - Dr.W / 2) / Dr.Z + cx, (y - Dr.H * 0.6) / Dr.Z - 4 + cy];
+  }
+  // 찍은 홀드: 지금 자세에서 손이나 발 하나가 닿으면 그 한 동작만 한다. 안 닿으면 못 간다
+  let plan = [], planning = false;
+  function say(msg) { toastMsg = msg; toastT = performance.now() }
+  function goTo(hold) {
+    if (S.st.holds.some(h => h && Math.hypot(h[0] - hold[0], h[1] - hold[1]) < 1)) { say('이미 잡고 있는 홀드예요'); return }
+    const go = C.reachable(S.st, F.holds).filter(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1));
+    if (go.length) { pick(go[0]); return }
+    S.deny = { h: hold, t0: performance.now() };
+    const body = [S.st.off[0] + 102, S.st.off[1] + 100], d = Math.hypot(hold[0] - body[0], hold[1] - body[1]);
+    S.denyN = (S.denyN || 0) + 1;
+    if (S.denyN >= 2) {   // 두 번 연달아 못 가면 지금 손발이 닿는 홀드를 반짝여 알려 준다 (없으면 길을 열어 준다)
+      const r = C.reachable(S.st, F.holds); S.cand = r.length ? r : C.rescue(S.st, F.holds, Math.random).cand;
+      say('손발이 닿는 홀드가 반짝여요'); return;
+    }
+    say(d > 170 ? '너무 멀어요. 손발이 닿는 홀드를 골라요' : '지금 자세로는 손이나 발이 닿지 않아요');
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (!S || busy || planning) return;
+    const [wx, wy] = toWorld(e.clientX, e.clientY);
+    // 반짝이는 홀드(갈 곳이 없을 때만 나옴)를 눌렀으면 그 수를 바로
+    let best = null, bd = 34;
+    for (const c of S.cand) for (const m of c.moved) { const h = c.holds[m], d = Math.hypot(h[0] - wx, h[1] - wy); if (d < bd) { bd = d; best = c } }
+    if (best && !(S.tween && S.tween.a < 1) && !S.anim) { plan = []; S.target = null; pick(best); return }
+    let hold = null, hd = 34;
+    for (const q of F.holds) { const d = Math.hypot(q[0] - wx, q[1] - wy); if (d < hd) { hd = d; hold = q } }
+    if (!hold) return;
+    if ((S.tween && S.tween.a < 1) || S.anim) return;   // 움직이는 중에는 다음 동작을 받지 않는다
+    goTo(hold);
+  });
+  document.getElementById('reset').onclick = reset;
+  { const tip = document.getElementById('tip'); if (tip && window.CLIMB_BUILD) tip.textContent += ' · 판 ' + window.CLIMB_BUILD; }   // 폰에서 어느 판인지 보이게
+  window.__climbTest = { get S() { return S } };   // 자동 시험용
+  let last = performance.now();
+  function frame(t) {
+    const dt = Math.min(50, t - last); last = t;
+    if (!loading && S) {
+      if (S.tween && S.tween.a < 1) S.tween.a = Math.min(1, S.tween.a + dt / 220);
+      const idle = !busy && !planning && !(S.tween && S.tween.a < 1) && !S.anim && !(S.settle && t < S.settle + SETTLE_MS);
+      if (idle && plan.length) { if (!S.nextAt) S.nextAt = t + 60; else if (t >= S.nextAt) { S.nextAt = 0; pick(plan.shift()); if (!plan.length) S.arrive = true } }
+      if (idle && !plan.length && S.arrive) { S.arrive = false; S.target = null }
+      const tgt = [S.st.off[0] + Dr.PEL[0], S.st.off[1] + Dr.PEL[1] - 40];
+      S.cam[0] += (tgt[0] - S.cam[0]) * Math.min(1, dt / 300); S.cam[1] += (tgt[1] - S.cam[1]) * Math.min(1, dt / 300);
+      let D = S;
+      if (S.anim) {
+        const i = Math.max(0, Math.floor((t - S.anim.t0) / BTW_MS));
+        if (i >= 0 && i < S.anim.frames.length) { const f = S.anim.frames[i]; D = Object.assign({}, S, { st: Object.assign({}, S.st, { pose: f.pose, off: f.off }), tween: null }) }
+        else if (i >= S.anim.frames.length) S.anim = null;
+      }
+      if (D === S && S.settle && t >= S.settle) {
+        const p = (t - S.settle) / SETTLE_MS;
+        if (p < 1) { const dy = Dr.ev(Math.round(4 * Math.sin(Math.PI * p))); if (dy) D = Object.assign({}, S, { st: Object.assign({}, S.st, { off: [S.st.off[0], S.st.off[1] + dy] }) }) }
+        else S.settle = null;
+      }
+      Dr.draw(ctx, D, img, t);
+      const tt = t - toastT; const el = document.getElementById('toast');
+      el.textContent = toastMsg; el.style.opacity = tt < 900 ? 1 : 0;
+    }
+    requestAnimationFrame(frame);
+  }
+  const wait = setInterval(() => { if (!loading) { clearInterval(wait); const el = document.getElementById('toast'); el.textContent = '벽에 홀드를 까는 중…'; el.style.opacity = 1; setTimeout(reset, 30) } }, 30);
+  requestAnimationFrame(frame);
+})();

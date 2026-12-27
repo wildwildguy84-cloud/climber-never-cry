@@ -1,0 +1,32 @@
+"""고해상도 샘플: 기본 다리(N·R·L) × 원본 팔 8×8 = 기본 오르기 자세만, 1픽셀 = 1도트로 다시 도트화한다(지금보다 도트가 가로세로 두 배)."""
+import sys, json, base64, io, pickle, os, numpy as np
+sys.path.insert(0, '/home/claude/whole'); import build as B, lib as L
+from PIL import Image
+CP = B.CP
+def pixelize1(a):
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
+    rgb, al = CP.PZ.downscale(im); full = al >= CP.PZ.ALPHA_CUT; mask = CP.PZ.drop_specks(full, min_px=30)
+    px = rgb[mask]; d = ((CP.PZ.srgb_to_lab(px)[:, None, :] - CP.pal_lab[None]) ** 2).sum(2)
+    out = np.zeros(al.shape + (4,), np.uint8); out[mask, :3] = CP.palette[d.argmin(1)].astype(np.uint8); out[mask, 3] = 255
+    return Image.fromarray(out, 'RGBA')
+old = json.loads(open('/home/claude/ctest2/data_node_164.js').read()[len('module.exports='):].rstrip().rstrip(';'))
+def uri(im):
+    b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+ARMS = ['idle', 'arm1', 'arm2', 'arm3', 'arm4', 'arm5', 'arm6', 'arm7']
+poses, imgs = {}, {}
+CACHE = '/home/claude/hires/pix1.pkl'; pc = pickle.load(open(CACHE, 'rb')) if os.path.exists(CACHE) else {}
+for legs in 'NRL':
+    for lk in ARMS:
+        for rk in ARMS:
+            k = f'{legs}-{lk}-{rk}'
+            a240, t = B.frame(legs, lk, rk); a = L.pad(a240)
+            if k not in pc: pc[k] = pixelize1(a)
+            tips = [[round(float(p[0] + 60 * B.K), 2), round(float(p[1]), 2)] for p in t]
+            poses[k] = {'tips': tips, 'label': 'base', 'name': '기본'}; imgs[k] = uri(pc[k])
+pickle.dump(pc, open(CACHE, 'wb'))
+print('check', poses['N-idle-idle']['tips'], old['poses'].get('N-idle-idle', {}).get('tips'), pc['N-idle-idle'].size)
+data = {'poses': poses, 'img': imgs, 'next': {}, 'holds': old['holds'], 'K': 0.57}
+js = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
+open('/home/claude/hires/data.js', 'w').write('const CLIMB_DATA=' + js + ';\n')
+open('/home/claude/hires/data_node.js', 'w').write('module.exports=' + js + ';\n')
+print(len(poses), 'poses', round(len(js) / 1e6, 2), 'MB')
