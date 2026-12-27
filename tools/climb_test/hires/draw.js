@@ -20,7 +20,8 @@
       const hx = sx(h[0]), hy = sy(h[1]); if (hx < -40 || hx > W + 40 || hy < -40 || hy > H + 40) continue;   // 화면 밖 홀드는 안 그린다
       const hi = img.holds[holdIndex(h, img.holds.length)];
       const isHand = h.hand; const dy = 4;
-      ctx.drawImage(hi, sx(h[0]) - 15, sy(h[1]) - 15 + dy);
+      const ht = img.holdTop && img.holdTop[holdIndex(h, img.holds.length)];   // 홀드 윗면 가운데를 홀드 자리에 맞춘다 (손발이 윗면에 닿게)
+      if (ht) ctx.drawImage(hi, sx(h[0]) - Math.round(ht[0]), sy(h[1]) - ht[1]); else ctx.drawImage(hi, sx(h[0]) - 15, sy(h[1]) - 15 + dy);
     }
     // 고를 수 있는 홀드: 은색 테두리가 깜빡인다 (2픽셀 도트)
     const blink = (Math.floor(t / 260) % 2) === 0;

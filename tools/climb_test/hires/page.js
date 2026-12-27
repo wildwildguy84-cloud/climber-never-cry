@@ -1,7 +1,7 @@
 // 시험판 화면: 반짝이는 홀드를 누르면 그 손발이 옮겨 가고, 몸이 자세를 바꿔 따라온다. 홀드는 움직이지 않는다.
 (function () {
   const C = window.CLIMB, Dr = window.CLIMB_DRAW, cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-  const img = { pose: {}, holds: [], wall: null }; let loading = 0;
+  const img = { pose: {}, holds: [], wall: null, holdTop: (window.CLIMB_DATA && CLIMB_DATA.holdTop) || null }; let loading = 0;
   function load(src, cb) { loading++; const im = new Image(); im.onload = () => { loading--; cb(im) }; im.src = src }
   for (const k of C.KEYS) load(C.img[k], im => img.pose[k] = im);
   C.holdImgs.forEach((u, i) => load(u, im => img.holds[i] = im));

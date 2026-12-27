@@ -1,6 +1,7 @@
 """고해상도 샘플: 기본 다리(N·R·L) × 원본 팔 8×8 = 기본 오르기 자세만, 1픽셀 = 1도트로 다시 도트화한다(지금보다 도트가 가로세로 두 배)."""
 import sys, json, base64, io, pickle, os, numpy as np
 sys.path.insert(0, '/home/claude/whole'); import build as B, lib as L
+sys.path.insert(0, '/home/claude/hires'); import fix_hi as FX, shoe as SH, hand as HD
 from PIL import Image
 CP = B.CP
 def pixelize1(a):
@@ -22,10 +23,16 @@ for legs in 'NRL':
             a240, t = B.frame(legs, lk, rk); a = L.pad(a240)
             if k not in pc: pc[k] = pixelize1(a)
             tips = [[round(float(p[0] + 60 * B.K), 2), round(float(p[1]), 2)] for p in t]
-            poses[k] = {'tips': tips, 'label': 'base', 'name': '기본'}; imgs[k] = uri(pc[k])
+            a2 = np.array(FX.fix(pc[k], legs)).copy()
+            # 손은 홀드를 쥔 주먹으로, 신발은 또렷하게: 닿는 자리(손: 손가락이 감싸는 줄, 발: 밑창 아래)를 새 기준점으로
+            tips[0] = HD.refist(a2, tips[0]); tips[2] = HD.refist(a2, tips[2])
+            tips[3] = list((SH.reshoe_raised if legs == 'L' else SH.reshoe)(a2, tips[3], True))
+            tips[1] = list((SH.reshoe_raised if legs == 'R' else SH.reshoe)(a2, tips[1], False))
+            tips = [[round(float(p[0]), 2), round(float(p[1]), 2)] for p in tips]
+            poses[k] = {'tips': tips, 'label': 'base', 'name': '기본'}; imgs[k] = uri(Image.fromarray(a2, 'RGBA'))
 pickle.dump(pc, open(CACHE, 'wb'))
 print('check', poses['N-idle-idle']['tips'], old['poses'].get('N-idle-idle', {}).get('tips'), pc['N-idle-idle'].size)
-data = {'poses': poses, 'img': imgs, 'next': {}, 'holds': old['holds'], 'K': 0.57}
+data = {'poses': poses, 'img': imgs, 'next': {}, 'holds': old['holds'], 'holdTop': json.load(open('/home/claude/hires/hold_top.json')), 'K': 0.57}
 js = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
 open('/home/claude/hires/data.js', 'w').write('const CLIMB_DATA=' + js + ';\n')
 open('/home/claude/hires/data_node.js', 'w').write('module.exports=' + js + ';\n')
