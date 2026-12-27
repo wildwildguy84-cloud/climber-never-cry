@@ -8,14 +8,25 @@
   load(window.WALL_SRC, im => img.wall = im);
   let S = null, moves = 0, busy = false;
   const NAME = { base: '기본 오르기', stem: '스테밍', cross: '크로스', leg1: '한 발 서기', leg2: '한 발 서기', leg3: '두 발 모으기', leg4: '무릎 올리기', leg5: '무릎 올리기', leg6: '무릎 올리기', stemh: '스테밍 준비', leg1h: '한 발 서기 준비', leg2h: '한 발 서기 준비' };
+  // 벽에는 홀드가 미리 쫙 깔려 있다. 길잡이가 규칙대로 먼저 올라가며 오를 길을 깔고, 사이사이를 홀드로 채운다.
+  // 사람은 깔린 홀드만 딛는다. 위로 올라가면 화면 밖 위쪽으로 이어서 깐다.
+  let F = null;
   function reset() {
-    const s = C.start(); S = { anim: null, st: s.st, wall: s.wall, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; refresh();
+    const s = C.start();
+    C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -900, 3000); C.setFixed(true);
+    S = { anim: null, st: s.st, wall: F.holds, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; refresh();
   }
   function refresh() {
     busy = true;
     setTimeout(() => {
-      S.cand = C.choices(S.st, S.wall, 3);
-      for (const c of S.cand) S.wall = C.wallWith(S.wall, c);   // 보인 홀드는 벽에 그대로 남는다
+      if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 900) C.extendField(F, S.st.off[1] - 1300, 150);
+      S.wall = F.holds;
+      S.cand = C.choices(S.st, F.holds, 4);
+      if (!S.cand.length) {   // 깔린 홀드로 갈 곳이 없을 때만: 지금 규칙대로 새 홀드를 놓아 길을 잇는다
+        C.setFixed(false); S.cand = C.choices(S.st, F.holds, 3);
+        for (const c of S.cand) for (const m of c.moved) { const h = c.holds[m]; if (!F.holds.some(q => Math.hypot(q[0] - h[0], q[1] - h[1]) < 1)) F.holds.push(h) }
+        C.setFixed(true);
+      }
       busy = false; hud();
     }, 0);
   }

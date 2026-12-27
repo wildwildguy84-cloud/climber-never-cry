@@ -6,6 +6,7 @@
   const P = D.poses, NEXT = D.next, KEYS = Object.keys(P);
   const TOL = [5, 8, 5, 8];            // 손은 5px, 발은 8px 안에 닿아 있어야 한다
   const SNAP = [5, 7.5, 5, 7.5];       // 가까운 홀드를 같이 쓸 때 허용
+  const SNAPF = [9, 11, 9, 11];        // 벽에 깔린 홀드를 딛을 때 허용 (홀드 그림 폭 30px 안)
   const MAXBASE = 6;                   // 기본 오르기는 6번까지 연속, 다른 동작은 바로 이어서 나오지 않는다
   const hyp = (x, y) => Math.hypot(x, y);
   const FAR = (dx, dy) => Math.hypot(dx / 27, dy / 19);   // 1 이상이면 홀드 그림끼리 닿지 않는다
@@ -45,13 +46,17 @@
     for (let j = prev.length - 1; j >= 0; j--) { if (label(prev[j]) === lab) n++; else break }
     return n < (lab === 'base' ? MAXBASE : 1);
   }
-  function placeNew(nh, m, oldH, wall) {
+  let FIXED = false;   // true: 벽에 미리 깔린 홀드만 딛는다 (새 홀드를 만들지 않음)
+  function placeNew(nh, m, oldH, wall, avoid) {
     // 가까운 홀드가 있으면 그 홀드를 같이 쓰고(조금 떨어져 있으면 안 된다), 없으면 새 자리
     let best = null, bd = 1e9;
     for (const q of wall) {
       if (oldH && hyp(q[0] - oldH[0], q[1] - oldH[1]) < 1) continue;
+      if (avoid && avoid.some(a => a && hyp(q[0] - a[0], q[1] - a[1]) < 1)) { if (!FIXED && FAR(nh[0] - q[0], nh[1] - q[1]) < 1) return null; continue }   // 방금 떠난 홀드로 되돌아가지 않는다
+      if (FIXED) { const d = hyp(nh[0] - q[0], nh[1] - q[1]); if (d <= SNAPF[m] && d < bd) { bd = d; best = q } continue }
       if (FAR(nh[0] - q[0], nh[1] - q[1]) < 1) { const d = hyp(nh[0] - q[0], nh[1] - q[1]); if (d < bd) { bd = d; best = q } }
     }
+    if (FIXED) return best ? [best[0], best[1]] : null;
     if (!best) return [nh[0], nh[1]];
     if (bd > SNAP[m]) return null;
     return [best[0], best[1]];
@@ -59,8 +64,11 @@
   // 한 번에 손이나 발 하나만 움직인다. 나머지 셋은 지금 잡은 홀드에 그대로 닿아 있어야 한다(손 5px, 발 8px).
   // (예전엔 '두 발 다시 딛기'가 있어서 발 하나를 눌렀는데 두 발이 같이 옮겨 갔다. 이제 없다)
   const DOWN = [6, 12, 6, 12];         // 옮기는 손발이 아래로 내려가도 되는 한도
-  function steps(st, wall) {
+  function steps(st, wall0) {
     const out = [], k = st.pose, holds = st.holds;
+    const cx = st.off[0] + 100, cy = st.off[1] + 100;
+    const wall = wall0.length > 60 ? wall0.filter(q => Math.abs(q[0] - cx) < 220 && Math.abs(q[1] - cy) < 220) : wall0;
+    const past = st.past || [];
     for (const kb of KEYS) {
       if (!runOk(st.hist, kb)) continue;
       const tb = P[kb].tips;
@@ -71,6 +79,12 @@
         if (bad) continue;
         const held = [0, 1, 2, 3].filter(i => i !== m && holds[i] !== null);
         if (held.length < 2) continue;
+        { let far = false;
+          for (let a = 0; a < held.length && !far; a++) for (let b = a + 1; b < held.length; b++) {
+            const i = held[a], j = held[b];
+            if (hyp((tb[j][0] - tb[i][0]) - (holds[j][0] - holds[i][0]), (tb[j][1] - tb[i][1]) - (holds[j][1] - holds[i][1])) > TOL[i] + TOL[j]) { far = true; break }
+          }
+          if (far) continue; }
         const old = holds[m];
         for (const [e, ox, oy] of fits(tb, holds, held)) {   // 가장 잘 맞는 몸 위치부터, 새 홀드를 놓을 수 있는 첫 위치
           let nh = [tb[m][0] + ox, tb[m][1] + oy];
@@ -78,7 +92,7 @@
             const dx = nh[0] - old[0], dy = nh[1] - old[1];
             if (hyp(dx, dy) < 10 || dy > DOWN[m] || FAR(dx, dy) < 1) continue;
           }
-          nh = placeNew(nh, m, old, wall); if (!nh) continue;
+          nh = placeNew(nh, m, old, wall, past.map(h => h[m])); if (!nh) continue;
           const h2 = holds.slice(); h2[m] = nh;
           out.push({ pose: kb, off: [ox, oy], holds: h2, moved: [m], err: e });
           break;
@@ -127,8 +141,9 @@
     }
     return out;
   }
-  function advance(st, s) { return { pose: s.pose, off: s.off, holds: s.holds, hist: st.hist.concat([s.pose]).slice(-8) } }
+  function advance(st, s) { return { pose: s.pose, off: s.off, holds: s.holds, hist: st.hist.concat([s.pose]).slice(-8), past: (st.past || []).concat([st.holds]).slice(-3) } }
   function wallWith(wall, s) {
+    if (FIXED) return wall;
     const w = wall.slice();
     for (const m of s.moved) { const h = s.holds[m]; if (!w.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) w.push(h) }
     return w;
@@ -199,11 +214,56 @@
     // 보인 홀드가 모두 벽에 남은 상태에서 다시 확인
     return picked.filter(s => canReachBase(advance(st, s), w, 7, { n: 400 }));
   }
+  // ── 벽에 홀드를 미리 깔기 ──
+  // 길잡이 몇 명이 시작 자리부터 실제 규칙대로 올라가며 홀드를 깔고(그래서 늘 오를 길이 있다),
+  // 그 사이사이를 서로 닿지 않는 홀드로 채운다. 사람이 위로 올라가면 화면 밖 위쪽으로 이어서 깐다.
+  function makeField(st0, wall0, rnd) {
+    const F = { holds: wall0.map(h => h.slice()), walkers: [{ st: st0 }], top: 0, filledTo: 200, rnd };
+    return F;
+  }
+  function walkOnce(F, w) {   // 길잡이 한 수: 지금 게임 규칙 그대로(새 홀드를 만들며) 한 수 오른다. 막히면 몇 수 되돌아가 다른 길로
+    const prev = FIXED; FIXED = false;
+    const ch = choices(w.st, F.holds, 3, F.rnd);
+    FIXED = prev;
+    w.trail = w.trail || [];
+    if (!ch.length) {
+      const back = Math.min(w.trail.length, 2 + Math.floor(F.rnd() * 4));
+      for (let i = 0; i < back; i++) {
+        const t = w.trail.pop();
+        for (const h of t.added) { const j = F.holds.findIndex(q => hyp(q[0] - h[0], q[1] - h[1]) < 1); if (j >= 0) F.holds.splice(j, 1) }
+        w.st = t.st;
+      }
+      w.random = 3; return;
+    }
+    const greedy = !w.random && F.rnd() < 0.6; if (w.random) w.random--;
+    const s = greedy ? ch.slice().sort((a, b) => a.off[1] - b.off[1])[0] : ch[Math.floor(F.rnd() * ch.length)];
+    const added = [];
+    for (const m of s.moved) { const h = s.holds[m]; if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { F.holds.push(h); added.push(h) } }
+    w.trail.push({ st: w.st, added }); if (w.trail.length > 40) w.trail.shift();
+    w.st = advance(w.st, s);
+  }
+  function fill(F, y0, y1) {   // y0 > y1 (위로 갈수록 작다)
+    const xs = F.holds.map(h => h[0]), x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 60;
+    for (let i = 0; i < 900; i++) {
+      const p = [2 * Math.round((x0 + F.rnd() * (x1 - x0)) / 2), 2 * Math.round((y1 + F.rnd() * (y0 - y1)) / 2)];
+      if (F.holds.every(q => FAR(p[0] - q[0], p[1] - q[1]) >= 1.1)) F.holds.push(p);
+    }
+  }
+  function extendField(F, topY, maxMoves = 400) {   // topY: 이 높이(음수)까지 길잡이를 올린다
+    let n = 0;
+    while (n < maxMoves) {
+      const lag = F.walkers.filter(w => w.st.off[1] > topY); if (!lag.length) break;
+      for (const w of lag) { walkOnce(F, w); n++ }
+    }
+    const reach = Math.max(...F.walkers.map(w => w.st.off[1])) + 230;   // 길잡이 몸 아래쪽까지는 채우지 않는다 (길을 막지 않게)
+    if (reach < F.filledTo) { fill(F, F.filledTo, reach); F.filledTo = reach }
+    return n;
+  }
   function start() {
     const k = 'N-arm5-arm5', t = P[k].tips;
     const st = { pose: k, off: [0, 0], holds: t.map(p => [p[0], p[1]]), hist: [k] };
     return { st, wall: st.holds.map(h => h.slice()) };
   }
-  const api = { betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
+  const api = { makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
   if (typeof module !== 'undefined') module.exports = api; else root.CLIMB = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
