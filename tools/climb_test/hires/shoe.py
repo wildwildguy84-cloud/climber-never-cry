@@ -18,12 +18,15 @@ SHOE = [   # 왼발: 오른쪽 위가 발목(뒤꿈치 컵 위 발목 구멍), �
 C['K'] = (236, 159, 117)
 TOE = (3, 11)   # 밑창 바로 아래 발끝 쪽: 홀드 윗면이 닿는 자리
 ANK = (9, 1)    # 발목(다리 끝)이 들어오는 자리
+LAST = {}; NODRAW = False   # NODRAW: 신발은 그림에 굽지 않고, 놀이 화면에서 홀드 윗면에 맞춰 그린다
 def stamp(a, ankle, left=True):
     """ankle(발목, 이미지 좌표)에 신발을 찍고, 홀드에 닿는 자리를 돌려준다."""
     rows = SHOE if left else [r[::-1] for r in SHOE]
     ax = ANK[0] if left else len(SHOE[0]) - 1 - ANK[0]
     tx = TOE[0] if left else len(SHOE[0]) - 1 - TOE[0]
     x0, y0 = int(ankle[0]) - ax, int(ankle[1]) - ANK[1]
+    LAST['origin'] = (x0, y0, left)
+    if NODRAW: return (x0 + tx + 0.5, y0 + TOE[1] + 0.0)
     for j, row in enumerate(rows):
         for i, ch in enumerate(row):
             if ch == '.': continue

@@ -3,6 +3,8 @@
   const W = 390, H = 700;
   const ev = v => Math.round(v);   // 고해상도 샘플: 1픽셀 = 1도트
   const Z = 2;   // 화면을 두 배로 당겨 보여 준다
+  const SHOE = [".......OOOO...", "......OKKKKO..", ".....ODHHMDDO.", "....ORLLRDMDO.", "...ORLRRRrDDO.", "..ORLRRRrrDDDO", ".ORRRRRrrrDDDO", "OMRRRrrrrDDDDO", "OMMMMDDDDDDDDO", "OSSSSSSSSSSSSO", ".OOOOOOOOOOOO."];
+  const SHOE_C = { O: '#2a292a', D: '#403e42', M: '#4e504d', H: '#6a6867', R: '#cf513f', L: '#e27d54', r: '#93341e', S: '#261f37', K: '#ec9f75' };
   function holdIndex(h, n) { const k = (Math.round(h[0]) * 73856093) ^ (Math.round(h[1]) * 19349663); return ((k % n) + n) % n }
   const PEL = [102.6, 99.75];   // 자세 그림 안의 골반 자리
   function draw(ctx, S, img, t) {
@@ -48,6 +50,18 @@
     if (tw2 && tw2.a < 1) { const e = tw2.a * tw2.a * (3 - 2 * tw2.a); off = [tw2.from[0] + (tw2.to[0] - tw2.from[0]) * e, tw2.from[1] + (tw2.to[1] - tw2.from[1]) * e] }
     const sp = img.pose[S.st.pose];
     ctx.drawImage(sp, sx(off[0]), sy(off[1]));
+    // 신발: 그림에 굽지 않고, 딛은 홀드 윗면에 앞꿈치 밑창을 딱 맞춰 그린다(뜨지도 파고들지도 않게). 발목이 조금 떠 있으면 발목을 이어 그린다
+    const P = root.CLIMB_DATA && CLIMB_DATA.poses[S.st.pose];
+    if (P && P.shoes) for (const m of [1, 3]) {
+      const sh = P.shoes[m], tp = P.tips[m]; if (!sh || !tp) continue;
+      const h = S.st.holds[m]; let dx = 0, dy = 0;
+      if (h) { dx = Math.round(h[0] - (tp[0] + off[0])); dy = Math.round(h[1] - (tp[1] + off[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 } }
+      const rows = sh[2] ? SHOE : SHOE.map(r => r.split('').reverse().join('')), x0 = sx(off[0] + sh[0] + dx), y0 = sy(off[1] + sh[1] + dy);
+      if (dy > 0) {   // 신발을 내린 만큼 발목(살)을 이어 그린다
+        const r1 = rows[1]; for (let i = 0; i < r1.length; i++) { const ch = r1[i]; if (ch === '.') continue; ctx.fillStyle = ch === 'K' ? '#ec9f75' : '#9d4a42'; ctx.fillRect(x0 + i, y0 - dy + 1, 1, dy) }
+      }
+      for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const ch = rows[j][i]; if (ch === '.') continue; ctx.fillStyle = SHOE_C[ch]; ctx.fillRect(x0 + i, y0 + j, 1, 1) }
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
   const api = { draw, W, H, PEL, ev, Z };

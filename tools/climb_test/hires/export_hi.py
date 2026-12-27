@@ -2,6 +2,7 @@
 import sys, json, base64, io, pickle, os, numpy as np
 sys.path.insert(0, '/home/claude/whole'); import build as B, lib as L
 sys.path.insert(0, '/home/claude/hires'); import fix_hi as FX, shoe as SH, hand as HD
+SH.NODRAW = True
 from PIL import Image
 CP = B.CP
 def pixelize1(a):
@@ -26,10 +27,11 @@ for legs in 'NRL':
             a2 = np.array(FX.fix(pc[k], legs)).copy()
             # 손은 홀드를 쥔 주먹으로, 신발은 또렷하게: 닿는 자리(손: 손가락이 감싸는 줄, 발: 밑창 아래)를 새 기준점으로
             tips[0] = HD.refist(a2, tips[0]); tips[2] = HD.refist(a2, tips[2])
-            tips[3] = list((SH.reshoe_raised if legs == 'L' else SH.reshoe)(a2, tips[3], True))
-            tips[1] = list((SH.reshoe_raised if legs == 'R' else SH.reshoe)(a2, tips[1], False))
+            shoes = [None, None, None, None]
+            tips[3] = list((SH.reshoe_raised if legs == 'L' else SH.reshoe)(a2, tips[3], True)); shoes[3] = list(SH.LAST.pop('origin', (0, 0, True)))
+            tips[1] = list((SH.reshoe_raised if legs == 'R' else SH.reshoe)(a2, tips[1], False)); shoes[1] = list(SH.LAST.pop('origin', (0, 0, False)))
             tips = [[round(float(p[0]), 2), round(float(p[1]), 2)] for p in tips]
-            poses[k] = {'tips': tips, 'label': 'base', 'name': '기본'}; imgs[k] = uri(Image.fromarray(a2, 'RGBA'))
+            poses[k] = {'tips': tips, 'label': 'base', 'name': '기본', 'shoes': shoes}; imgs[k] = uri(Image.fromarray(a2, 'RGBA'))
 pickle.dump(pc, open(CACHE, 'wb'))
 print('check', poses['N-idle-idle']['tips'], old['poses'].get('N-idle-idle', {}).get('tips'), pc['N-idle-idle'].size)
 data = {'poses': poses, 'img': imgs, 'next': {}, 'holds': old['holds'], 'holdTop': json.load(open('/home/claude/hires/hold_top.json')), 'K': 0.57}
