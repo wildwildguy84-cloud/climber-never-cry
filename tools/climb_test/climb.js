@@ -4,6 +4,9 @@
 (function (root) {
   const D = (typeof CLIMB_DATA !== 'undefined') ? CLIMB_DATA : root.CLIMB_DATA;
   const P = D.poses, NEXT = D.next, KEYS = Object.keys(P);
+  const HASGEN = KEYS.some(k => P[k].gen);
+  const KEYS_GEN = (typeof process !== 'undefined' && process.env && process.env.GENALL) ? KEYS : (HASGEN ? KEYS.filter(k => P[k].gen) : KEYS);   // 벽을 까는 길잡이가 쓰는 자세(예전 164가지)
+  let GENONLY = false;
   const TOL = [5, 8, 5, 8];            // 손은 5px, 발은 8px 안에 닿아 있어야 한다
   const SNAP = [5, 7.5, 5, 7.5];       // 가까운 홀드를 같이 쓸 때 허용
   let SNAPF = (typeof process !== 'undefined' && process.env && process.env.SNAPF) ? JSON.parse(process.env.SNAPF) : [9, 11, 9, 11];        // 벽에 깔린 홀드를 딛을 때 허용 (홀드 그림 폭 30px 안)
@@ -70,7 +73,7 @@
     const cx = st.off[0] + 100, cy = st.off[1] + 100;
     const wall = wall0.length > 60 ? wall0.filter(q => Math.abs(q[0] - cx) < 220 && Math.abs(q[1] - cy) < 220) : wall0;
     const past = FREE ? (st.past || []).slice(-1) : (st.past || []);
-    for (const kb of KEYS) {
+    for (const kb of (GENONLY ? KEYS_GEN : KEYS)) {
       if (!runOk(st.hist, kb)) continue;
       const tb = P[kb].tips;
       for (let m = 0; m < 4; m++) {
@@ -261,23 +264,24 @@
       if (nh.some(h => picked.some(p => newHolds(p).some(q => hyp(q[0] - h[0], q[1] - h[1]) > 1 && FAR(q[0] - h[0], q[1] - h[1]) < 1)))) continue;
       if (picked.some(p => { const a = newHolds(p), b = newHolds(c.s); return a.length === b.length && a.every((q, j) => hyp(q[0] - b[j][0], q[1] - b[j][1]) < 1) })) continue;
       const w2 = wallWith(w, c.s);
-      if (!canReachBase(advance(st, c.s), w2, 7, { n: 400 })) continue;
+      if (!canReachBase(advance(st, c.s), w2, GENONLY ? 5 : 7, { n: GENONLY ? 120 : 400 })) continue;
       picked.push(c.s); w = w2; if (picked.length >= n) break;
     }
     // 보인 홀드가 모두 벽에 남은 상태에서 다시 확인
-    return picked.filter(s => canReachBase(advance(st, s), w, 7, { n: 400 }));
+    return picked.filter(s => canReachBase(advance(st, s), w, GENONLY ? 5 : 7, { n: GENONLY ? 120 : 400 }));
   }
   // ── 벽에 홀드를 미리 깔기 ──
   // 길잡이 몇 명이 시작 자리부터 실제 규칙대로 올라가며 홀드를 깔고(그래서 늘 오를 길이 있다),
   // 길잡이가 한 수마다 고를 수 있었던 자리도 모두 홀드로 남긴다(그래서 깔린 홀드는 모두 손발이 닿을 수 있는 자리). 사람이 위로 올라가면 화면 밖 위쪽으로 이어서 깐다.
   function makeField(st0, wall0, rnd) {
-    const F = { holds: wall0.map(h => h.slice()), walkers: [{ st: st0 }, { st: st0 }, { st: st0 }], top: 0, filledTo: 200, rnd };
+    const F = { extra: (typeof process !== 'undefined' && process.env && process.env.EXTRA) ? +process.env.EXTRA : 3, holds: wall0.map(h => h.slice()), walkers: [{ st: st0 }, { st: st0 }, { st: st0 }], top: 0, filledTo: 200, rnd };
     return F;
   }
   function walkOnce(F, w) {   // 길잡이 한 수: 지금 게임 규칙 그대로(새 홀드를 만들며) 한 수 오른다. 막히면 몇 수 되돌아가 다른 길로
-    const prev = FIXED; FIXED = false;
-    const ch = choices(w.st, F.holds, 3, F.rnd);
-    FIXED = prev;
+    const prev = FIXED; FIXED = false; GENONLY = !(w.fails > 10);   // 오래 막히면 모든 자세로
+    let ch = choices(w.st, F.holds, 3, F.rnd);
+    if (!ch.length && w.fails > 10) { const wf = FREE; FREE = true; ch = steps(w.st, F.holds).sort((a, b) => a.off[1] - b.off[1]).slice(0, 3); FREE = wf }   // 그래도 없으면 옆·아래로라도 한 수
+    FIXED = prev; GENONLY = false;
     w.trail = w.trail || [];
     if (!ch.length) {
       w.fails = (w.fails || 0) + 1;
@@ -297,6 +301,14 @@
     const s = greedy ? ch.slice().sort((a, b) => a.off[1] - b.off[1])[0] : ch[Math.floor(F.rnd() * ch.length)];
     const added = [];
     for (const c of ch) for (const m of c.moved) { const h = c.holds[m]; if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { F.holds.push(h); added.push(h) } }
+    // 이 자리에서 손발 하나로 닿는 다른 자리도 홀드로 (모든 자세로, 몇 개만): 사람이 고를 수 있는 홀드가 늘어난다
+    if (F.extra) {
+      const was = FREE; FREE = true; FIXED = false;
+      const more = steps(w.st, F.holds); FREE = was; FIXED = prev;
+      let k = 0;
+      F.pending = F.pending || [];
+      for (const c of more.sort(() => F.rnd() - 0.5)) { if (k >= F.extra) break; const h = c.holds[c.moved[0]]; if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { F.pending.push(h); k++ } }   // 길잡이가 지나간 뒤에 깐다(길을 막지 않게)
+    }
     w.trail.push({ st: w.st, added }); if (w.trail.length > 40) w.trail.shift();
     if (s.off[1] < (w.best === undefined ? 1e9 : w.best)) { w.best = s.off[1]; w.fails = 0 }
     w.st = advance(w.st, s);
@@ -313,6 +325,11 @@
     while (n < maxMoves && Date.now() - t0 < maxMs) {
       const lag = F.walkers.filter(w => w.st.off[1] > topY); if (!lag.length) break;
       for (const w of lag) { walkOnce(F, w); n++ }
+    }
+    if (F.pending && F.pending.length) {   // 모든 길잡이 몸보다 아래로 내려간 자리만 깐다
+      const low = Math.max(...F.walkers.map(w => w.st.off[1])) + 230, keep = [];
+      for (const h of F.pending) { if (h[1] > low) { if (F.holds.every(q => FAR(h[0] - q[0], h[1] - q[1]) >= 1 || hyp(h[0] - q[0], h[1] - q[1]) < 1)) { if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) F.holds.push(h) } } else keep.push(h) }
+      F.pending = keep;
     }
     return n;
   }

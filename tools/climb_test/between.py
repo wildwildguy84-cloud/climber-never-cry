@@ -14,11 +14,11 @@ def swapleg(W, side, keep=None):
     a[r] = 0; m = r & (SYMB[..., 3] > 0); a[m] = SYMB[m]; return a
 DN = {1: L.DN_R, -1: L.DN_L}
 NAME = {'stem': '스테밍', 'leg1': '한발서기', 'leg2': '한발서기'}
-def build(only=None):
+def build(only=None, sets=None, plain=True):
     out = {}
     for k in ['stem', 'leg1', 'leg2']:
         spec = L.SPEC[k]
-        variants = [('', X.big_canvas(k))] + [(f'+{lk}-{rk}', L.swapped(k, lk, rk)) for lk, rk in L.ARMSETS]
+        variants = ([('', X.big_canvas(k))] if plain else []) + [(f'+{lk}-{rk}', L.swapped(k, lk, rk)) for lk, rk in (sets or L.ARMSETS)]
         for suf, v in variants:
             if suf: big, tl, tr = v
             else: big = v
