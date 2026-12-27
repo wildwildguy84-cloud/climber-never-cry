@@ -62,7 +62,40 @@
       }
       for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const ch = rows[j][i]; if (ch === '.') continue; ctx.fillStyle = SHOE_C[ch]; ctx.fillRect(x0 + i, y0 + j, 1, 1) }
     }
+    // 손: 원본 손 그대로, 접은 끝마디만 홀드 종류에 맞춰 그린다 (납작=하프크림프, 구멍=포켓, 얇은 모서리=클로, 세로=핀치)
+    if (P && P.hands) for (const m of [0, 2]) {
+      const hd = P.hands[m]; if (!hd) continue;
+      const h = S.st.holds[m]; let g = (root.CLIMB_GRIP && root.CLIMB_GRIP !== 'auto') ? root.CLIMB_GRIP : null;
+      if (!g) g = h && img.holds.length ? GRIP_OF[Math.floor(holdIndex(h, img.holds.length) / 8)] || 'half' : 'half';
+      drawGrip(ctx, g, hd, sx(off[0]), sy(off[1]));
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  const GRIP_OF = ['half', 'half', 'pinch', 'claw', 'pocket'];   // 홀드 그림 8개씩: 0~15 둥근·납작, 16~23 세로, 24~31 얇은 모서리, 32~39 구멍
+  const HC = { o: '#9d4a42', s: '#cc7864', k: '#ec9f75', K: '#f7b885', H: '#facd96', W: '#f8dab4' };
+  function px(ctx, c, x, y) { ctx.fillStyle = HC[c]; ctx.fillRect(x, y, 1, 1) }
+  // 접힌 손가락들: 손가락마다 둥근 마디 윤곽, 밝은 마디, 손가락 사이 어두운 줄. kind 로 끝마디 모양만 바꾼다
+  function caps(ctx, x0, x1, y, kind, fold) {
+    const w = x1 - x0 + 1, n = Math.max(1, Math.min(4, Math.floor((w + 1) / 3))), fw = Math.max(1, Math.floor((w - (n - 1)) / n));
+    let x = x0 + Math.floor((w - (n * fw + n - 1)) / 2);
+    for (let f = 0; f < n; f++) {
+      const yy = y + (fold && fold(f, n) || 0);
+      for (let i = 0; i < fw; i++) { px(ctx, 'o', x + i, yy); px(ctx, 'W', x + i, yy + 1); px(ctx, i === 0 ? 'W' : 'H', x + i, yy + 2) }
+      if (kind === 'claw') { px(ctx, 's', x + fw - 1, yy + 3); px(ctx, 'o', x + fw - 1, yy + 4) }   // 끝마디를 갈고리처럼 아래로 굽힌 끝
+      if (f < n - 1) { px(ctx, 'o', x + fw, yy + 1); px(ctx, 's', x + fw, yy + 2) }
+      x += fw + 1;
+    }
+  }
+  function drawGrip(ctx, g, hd, ox, oy) {
+    if (g === 'open') return;   // 그립 없음(원본 그대로 끝마디만 접힌 채)
+    const fy = hd[0], runs = hd[1], left = hd[2];
+    // 엄지 쪽(몸 안쪽)부터 차례: 오른손은 왼쪽부터, 왼손은 오른쪽부터
+    const ord = left ? runs.slice().reverse() : runs.slice(), n = ord.length;
+    // 손가락이 붙은 덩어리를 한데 모아 손가락 4개로 나눈다
+    const x0 = Math.min(...ord.map(r => r[0])), x1 = Math.max(...ord.map(r => r[1]));
+    const fold = g === 'pocket' ? (f, n) => (f === 0 || f === n - 1) ? 2 : 0      // 포켓: 가운데 두 손가락만 걸고 바깥은 접어 넣는다
+      : g === 'pinch' ? (f, n) => (left ? f : n - 1 - f) * 1 : null;             // 핀치: 손가락을 비스듬히 모아 옆에서 감싼다
+    caps(ctx, ox + x0, ox + x1, oy + fy, g, fold);
   }
   const api = { draw, W, H, PEL, ev, Z };
   if (typeof module !== 'undefined') module.exports = api; else root.CLIMB_DRAW = api;

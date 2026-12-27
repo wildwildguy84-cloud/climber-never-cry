@@ -3,7 +3,7 @@
 import sys, json, base64, io, pickle, os, numpy as np
 sys.path.insert(0, '/home/claude/whole'); sys.path.insert(0, '/home/claude/between'); sys.path.insert(0, '/home/claude/hires')
 import build as B, lib as L, extra as X, between as BT, fix_hi as FX, shoe as SH, hand as HD
-SH.NODRAW = True
+SH.NODRAW = True; HD.NODRAW = True
 from export_hi import pixelize1, uri
 from PIL import Image
 W = 205
@@ -27,17 +27,19 @@ for k, (a, t, name, lab) in raw.items():
     if k not in pc: pc[k] = pixelize1(a)
     a2 = np.array(FX.fix_head(np.array(pc[k].convert('RGBA')).copy()))
     t = [None if p is None else [float(p[0]), float(p[1])] for p in t]
+    hands = [None, None, None, None]
     for i in (0, 2):
-        if t[i] is not None: t[i] = HD.refist(a2, t[i])
+        if t[i] is not None: t[i] = HD.regrip(a2, t[i]); o = HD.LAST.pop('origin', None); hands[i] = list(o) if o else None
     shoes = [None, None, None, None]
     for i, left in ((3, True), (1, False)):
         if t[i] is not None: t[i] = list((SH.reshoe if t[i][1] > 150 else SH.reshoe_raised)(a2, t[i], left)); o = SH.LAST.pop('origin', None); shoes[i] = list(o) if o else None
     tips = [None if p is None else [round(float(p[0]), 2), round(float(p[1]), 2)] for p in t]
     im = Image.fromarray(a2, 'RGBA'); label = 'cross' if lab == 'cross' else lab
-    d['poses'][k] = {'tips': tips, 'label': label, 'name': name, 'shoes': shoes}; d['img'][k] = uri(im); n += 1
+    d['poses'][k] = {'tips': tips, 'label': label, 'name': name, 'shoes': shoes, 'hands': hands}; d['img'][k] = uri(im); n += 1
     tf = [None if p is None else [round(W - p[0], 2), p[1]] for p in tips]
     sw = len(SH.SHOE[0]); sf = [None if q is None else [W - q[0] - sw, q[1], not q[2]] for q in shoes]
-    d['poses'][k + '-f'] = {'tips': [tf[2], tf[3], tf[0], tf[1]], 'label': label, 'name': name, 'shoes': [sf[2], sf[3], sf[0], sf[1]]}; d['img'][k + '-f'] = uri(im.transpose(0)); n += 1
+    hf = [None if q is None else [q[0], [[W - 1 - r[1], W - 1 - r[0]] for r in q[1]][::-1], not q[2]] for q in hands]
+    d['poses'][k + '-f'] = {'tips': [tf[2], tf[3], tf[0], tf[1]], 'label': label, 'name': name, 'shoes': [sf[2], sf[3], sf[0], sf[1]], 'hands': [hf[2], hf[3], hf[0], hf[1]]}; d['img'][k + '-f'] = uri(im.transpose(0)); n += 1
 pickle.dump(pc, open(CACHE, 'wb'))
 js = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
 open('/home/claude/hires/data2.js', 'w').write('const CLIMB_DATA=' + js + ';\n')
