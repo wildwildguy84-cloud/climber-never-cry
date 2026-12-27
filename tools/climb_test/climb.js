@@ -87,6 +87,46 @@
     }
     return out;
   }
+  // 올라서는 사이 프레임 (보여 주기만 한다): 원본 자세 그림 중에서 고른다.
+  //  1) 다리를 들어 올리는 중: 두 손과 디딘 발은 홀드에, 올리는 발은 옛 홀드와 새 홀드 사이 어딘가
+  //  2) 몸을 일으키는 중: 두 손과 새로 디딘 발은 홀드에, 남은 발은 제 홀드 가까이(막 떨어지는 중)
+  // 손은 6px, 디딘 발은 10px 안이어야 하고, 몸 높이는 처음과 끝 사이를 위로만 지난다.
+  const TOL2 = [8, 12, 8, 12];
+  function segDist(p, a, b) {
+    const vx = b[0] - a[0], vy = b[1] - a[1], L = vx * vx + vy * vy || 1;
+    const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L));
+    return hyp(p[0] - a[0] - u * vx, p[1] - a[1] - u * vy);
+  }
+  function betweenFrames(st0, s) {
+    const dy = s.off[1] - st0.off[1], m = s.moved[0];
+    if (dy > -14 || (m !== 1 && m !== 3)) return [];          // 발을 딛고 몸이 크게 올라가는 수에만
+    const other = m === 1 ? 3 : 1, H0 = st0.holds, H = s.holds, out = [], used = new Set([st0.pose, s.pose]);
+    const phases = [
+      { t: 0.25, held: [0, 2, other], free: m, ok: p => segDist(p, H0[m], H[m]) <= 18 },
+      { t: 0.62, held: [0, 2, m], free: other, ok: p => hyp(p[0] - H[other][0], p[1] - H[other][1]) <= 26 },
+    ];
+    for (const ph of phases) {
+      const ty = st0.off[1] + dy * ph.t; let best = null;
+      for (const kb of KEYS) {
+        if (used.has(kb)) continue;
+        const tb = P[kb].tips; if (tb.some(q => q === null)) continue;
+        let mx = 0; for (const i of ph.held) mx += H[i][0] - tb[i][0]; mx /= ph.held.length;
+        const bx = 2 * Math.round(mx / 2), by = 2 * Math.round(ty / 2);
+        for (let ddx = -3; ddx <= 3; ddx++) for (let ddy = -6; ddy <= 6; ddy++) {
+          const ox = bx + 2 * ddx, oy = by + 2 * ddy; let e = 0;
+          for (const i of ph.held) { e = Math.max(e, hyp(tb[i][0] + ox - H[i][0], tb[i][1] + oy - H[i][1]) / TOL2[i]); if (e > 1) break }
+          if (e > 1) continue;
+          const prevY = out.length ? out[out.length - 1].off[1] : st0.off[1];
+          if (!(oy <= prevY - 2 && oy >= s.off[1] + 2)) continue;
+          if (!ph.ok([tb[ph.free][0] + ox, tb[ph.free][1] + oy])) continue;
+          const c = e + Math.abs(oy - ty) / 10;
+          if (!best || c < best.c) best = { c, e, pose: kb, off: [ox, oy] };
+        }
+      }
+      if (best) { out.push(best); used.add(best.pose) }
+    }
+    return out;
+  }
   function advance(st, s) { return { pose: s.pose, off: s.off, holds: s.holds, hist: st.hist.concat([s.pose]).slice(-8) } }
   function wallWith(wall, s) {
     const w = wall.slice();
@@ -152,6 +192,6 @@
     const st = { pose: k, off: [0, 0], holds: t.map(p => [p[0], p[1]]), hist: [k] };
     return { st, wall: st.holds.map(h => h.slice()) };
   }
-  const api = { newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
+  const api = { betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
   if (typeof module !== 'undefined') module.exports = api; else root.CLIMB = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

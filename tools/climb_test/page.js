@@ -9,7 +9,7 @@
   let S = null, moves = 0, busy = false;
   const NAME = { base: '기본 오르기', stem: '스테밍', cross: '크로스', leg1: '한 발 서기', leg2: '한 발 서기', leg3: '두 발 모으기', leg4: '무릎 올리기', leg5: '무릎 올리기', leg6: '무릎 올리기', stemh: '스테밍 준비', leg1h: '한 발 서기 준비', leg2h: '한 발 서기 준비' };
   function reset() {
-    const s = C.start(); S = { st: s.st, wall: s.wall, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; refresh();
+    const s = C.start(); S = { anim: null, st: s.st, wall: s.wall, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; refresh();
   }
   function refresh() {
     busy = true;
@@ -24,9 +24,13 @@
     document.getElementById('n').textContent = moves + '번';
   }
   let toastT = 0, toastMsg = '';
+  const BTW_MS = 110;   // 올라서기 사이 프레임 한 장을 보여 주는 시간
   function pick(c) {
     const from = S.st.off.slice();
-    S.st = C.advance(S.st, c); S.tween = { from, to: c.off.slice(), a: 0 }; S.cand = []; moves++;
+    const fr = C.betweenFrames(S.st, c);   // 다리 드는 중 → 몸 일으키는 중 (원본 자세 그림, 손은 홀드에)
+    S.st = C.advance(S.st, c); S.cand = []; moves++;
+    if (fr.length) { S.anim = { frames: fr, t0: performance.now() }; S.tween = null }
+    else { S.anim = null; S.tween = { from, to: c.off.slice(), a: 0 } }
     const lab = C.label(c.pose); toastMsg = NAME[lab] || ''; toastT = performance.now();
     refresh();
   }
@@ -36,12 +40,13 @@
     return [x + cx - Dr.W / 2, y - 4 + cy - Dr.H * 0.6];
   }
   cv.addEventListener('pointerdown', e => {
-    if (busy || !S.cand.length || (S.tween && S.tween.a < 1)) return;
+    if (busy || !S.cand.length || (S.tween && S.tween.a < 1) || S.anim) return;
     const [wx, wy] = toWorld(e.clientX, e.clientY); let best = null, bd = 40;
     for (const c of S.cand) for (const m of c.moved) { const h = c.holds[m], d = Math.hypot(h[0] - wx, h[1] - wy); if (d < bd) { bd = d; best = c } }
     if (best) pick(best);
   });
   document.getElementById('reset').onclick = reset;
+  window.__climbTest = { get S() { return S } };   // 자동 시험용
   let last = performance.now();
   function frame(t) {
     const dt = Math.min(50, t - last); last = t;
@@ -49,7 +54,13 @@
       if (S.tween && S.tween.a < 1) S.tween.a = Math.min(1, S.tween.a + dt / 220);
       const tgt = [S.st.off[0] + Dr.PEL[0], S.st.off[1] + Dr.PEL[1] - 40];
       S.cam[0] += (tgt[0] - S.cam[0]) * Math.min(1, dt / 300); S.cam[1] += (tgt[1] - S.cam[1]) * Math.min(1, dt / 300);
-      Dr.draw(ctx, S, img, t);
+      let D = S;
+      if (S.anim) {
+        const i = Math.max(0, Math.floor((t - S.anim.t0) / BTW_MS));
+        if (i >= 0 && i < S.anim.frames.length) { const f = S.anim.frames[i]; D = Object.assign({}, S, { st: Object.assign({}, S.st, { pose: f.pose, off: f.off }), tween: null }) }
+        else if (i >= S.anim.frames.length) S.anim = null;
+      }
+      Dr.draw(ctx, D, img, t);
       const tt = t - toastT; const el = document.getElementById('toast');
       el.textContent = toastMsg; el.style.opacity = tt < 900 ? 1 : 0;
     }
