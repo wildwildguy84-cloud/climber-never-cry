@@ -80,10 +80,13 @@
       const tb = P[kb].tips;
       for (let m = 0; m < 4; m++) {
         if (tb[m] === null) continue;
-        let bad = false;
-        for (let i = 0; i < 4; i++) if (i !== m && ((holds[i] === null) !== (tb[i] === null))) bad = true;
+        let bad = false, rel = -1;
+        for (let i = 0; i < 4; i++) if (i !== m && ((holds[i] === null) !== (tb[i] === null))) {
+          if (tb[i] === null && P[kb].label === 'flag' && rel < 0 && (i === 1 || i === 3)) rel = i;   // 플래깅: 손을 뻗으며 발 하나를 홀드에서 떼어 옆으로 뻗는다
+          else bad = true;
+        }
         if (bad) continue;
-        const held = [0, 1, 2, 3].filter(i => i !== m && holds[i] !== null);
+        const held = [0, 1, 2, 3].filter(i => i !== m && i !== rel && holds[i] !== null);
         if (held.length < 2) continue;
         { let far = false;
           for (let a = 0; a < held.length && !far; a++) for (let b = a + 1; b < held.length; b++) {
@@ -99,7 +102,7 @@
             if (hyp(dx, dy) < 10 || dy > (FREE ? 30 : DOWN[m]) || FAR(dx, dy) < 1) continue;
           }
           nh = placeNew(nh, m, old, wall, past.map(h => h[m])); if (!nh) continue;
-          const h2 = holds.slice(); h2[m] = nh;
+          const h2 = holds.slice(); h2[m] = nh; if (rel >= 0) h2[rel] = null;
           out.push({ pose: kb, off: [ox, oy], holds: h2, moved: [m], err: e });
           break;
         }
@@ -179,7 +182,7 @@
     const byHold = new Map();
     for (const s of steps(st, wall)) {
       const h = s.holds[s.moved[0]], key = s.moved[0] + ':' + h[0] + ',' + h[1];
-      const sc = s.err * 3 - effort(s.pose) * 2 + (isMid(s.pose) && isMid(st.pose) ? 2 : 0);
+      const sc = s.err * 3 - effort(s.pose) * 2 + (isMid(s.pose) && isMid(st.pose) ? 2 : 0) + (/^(flag|hook)$/.test(label(s.pose)) && label(s.pose) !== label(st.pose) ? 4 : 0);   // 같은 홀드면 보통 자세 먼저, 그 자세로만 닿을 때 플래깅·힐훅
       const o = byHold.get(key); if (!o || sc < o.sc) byHold.set(key, { s, sc });
     }
     const out = [];
