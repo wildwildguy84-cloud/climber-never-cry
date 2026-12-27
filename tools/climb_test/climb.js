@@ -11,7 +11,7 @@
   const FAR = (dx, dy) => Math.hypot(dx / 27, dy / 19);   // 1 이상이면 홀드 그림끼리 닿지 않는다
   const isBase = k => /^[NRL]-/.test(k);
   const isMid = k => /h[RL]/.test(k.split('+')[0]);   // 사이 자세 (스테밍·한 발 서기에서 다리 한쪽만 기본 다리)
-  const W = (typeof process !== 'undefined' && process.env && process.env.WTS) ? JSON.parse(process.env.WTS) : { rise: 0.4, fresh: 3, varied: 2, rare: 6, hy: 14, up: 30 };
+  const W = (typeof process !== 'undefined' && process.env && process.env.WTS) ? JSON.parse(process.env.WTS) : { rise: 0.4, fresh: 3, varied: 2, rare: 6, hy: 14, up: 30, effort: 6 };
   function label(k) { return P[k].label }
   function fit(tb, holds, held) {
     let mx = 0, my = 0;
@@ -141,6 +141,18 @@
     for (const s of ss.slice(0, 6)) if (canReachBase(advance(st, s), wallWith(wall, s), depth - 1, budget)) return true;
     return false;
   }
+  // 힘이 들어가 보이는 자세: 뒤꿈치 든 발(R·L 기본), 무릎 굽혀 올린 다리(한 발 서기·무릎 올리기), 넓게 딛기(스테밍),
+  // 굽혀 당기는 팔(arm2·arm6). 다리를 똑바로 모으고 서 있는 자세(두 발 모으기, 한 발 서기 사이 자세 중 곧은 다리 쪽)는 뒤로.
+  function effort(k) {
+    const lab = label(k), base = k.split('+')[0].replace(/-f$/, ''); let e = 0;
+    if (/^[RL]-/.test(k)) e += 1;
+    if (/^(leg[124-6]|stem)$/.test(lab)) e += 1;
+    if (/arm2|arm6/.test(k)) e += 0.5;
+    if (lab === 'leg3') e -= 1;
+    if (/^leg[12]hR/.test(base)) e -= 0.5;
+    if (/^N-arm5-arm5/.test(k)) e -= 0.5;
+    return e;
+  }
   function newHolds(s) { return s.moved.map(m => s.holds[m]) }
   // 고를 수 있는 홀드: 서로 떨어진 자리 최대 3개, 그 뒤에도 기본 자세로 돌아올 길이 있는 것만.
   // 위로 오르는 것·최근에 안 나온 동작을 앞에 둔다.
@@ -162,7 +174,7 @@
       const varied = label(s.pose) !== label(st.pose) ? 1 : 0;
       const rare = /^(stem|leg\d)$/.test(label(s.pose)) ? 1 : 0;   // 스테밍·한 발 서기는 나올 수 있을 때 앞에 둔다
       const hy = isMid(s.pose) && isMid(st.pose) ? 1 : 0;           // 사이 자세에서 사이 자세로 옆걸음만 하지 않게
-      scored.push({ s, score: rise * W.rise + fresh * W.fresh + varied * W.varied + rare * W.rare - hy * W.hy - s.err * 3 + rnd() * 4 });
+      scored.push({ s, score: rise * W.rise + fresh * W.fresh + varied * W.varied + rare * W.rare - hy * W.hy + effort(s.pose) * W.effort - s.err * 3 + rnd() * 4 });
     }
     // 손이 위로 올라갈 길이 1~2수 안에 있는 쪽을 앞에 둔다 (발만 옆으로 옮겨 다니다 안 오르는 것을 막는다)
     scored.sort((a, b) => b.score - a.score);

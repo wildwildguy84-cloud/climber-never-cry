@@ -24,6 +24,7 @@
     document.getElementById('n').textContent = moves + '번';
   }
   let toastT = 0, toastMsg = '';
+  const SETTLE_MS = 220;   // 내려앉았다가 버티는 데 걸리는 시간
   const BTW_MS = 200;   // 올라서기 사이 프레임 한 장을 보여 주는 시간 (사용자가 0.2초로 정함)
   function pick(c) {
     const from = S.st.off.slice();
@@ -31,6 +32,8 @@
     S.st = C.advance(S.st, c); S.cand = []; moves++;
     if (fr.length) { S.anim = { frames: fr, t0: performance.now() }; S.tween = null }
     else { S.anim = null; S.tween = { from, to: c.off.slice(), a: 0 } }
+    // 손발이 홀드에 닿으면 몸무게가 실려 살짝(2도트) 내려앉았다가 버틴다
+    S.settle = performance.now() + (fr.length ? fr.length * BTW_MS : 220);
     const lab = C.label(c.pose); toastMsg = NAME[lab] || ''; toastT = performance.now();
     refresh();
   }
@@ -59,6 +62,11 @@
         const i = Math.max(0, Math.floor((t - S.anim.t0) / BTW_MS));
         if (i >= 0 && i < S.anim.frames.length) { const f = S.anim.frames[i]; D = Object.assign({}, S, { st: Object.assign({}, S.st, { pose: f.pose, off: f.off }), tween: null }) }
         else if (i >= S.anim.frames.length) S.anim = null;
+      }
+      if (D === S && S.settle && t >= S.settle) {
+        const p = (t - S.settle) / SETTLE_MS;
+        if (p < 1) { const dy = Dr.ev(Math.round(4 * Math.sin(Math.PI * p))); if (dy) D = Object.assign({}, S, { st: Object.assign({}, S.st, { off: [S.st.off[0], S.st.off[1] + dy] }) }) }
+        else S.settle = null;
       }
       Dr.draw(ctx, D, img, t);
       const tt = t - toastT; const el = document.getElementById('toast');
