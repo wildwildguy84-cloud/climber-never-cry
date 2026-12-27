@@ -49,19 +49,16 @@
     const cx = Dr.ev(Math.round(S.cam[0])), cy = Dr.ev(Math.round(S.cam[1]));
     return [x + cx - Dr.W / 2, y - 4 + cy - Dr.H * 0.6];
   }
-  // 찍은 홀드까지 손발을 한 번에 하나씩 옮기며 찾아간다
+  // 찍은 홀드: 지금 자세에서 손이나 발 하나가 닿으면 그 한 동작만 한다. 안 닿으면 못 간다
   let plan = [], planning = false;
   function say(msg) { toastMsg = msg; toastT = performance.now() }
   function goTo(hold) {
     if (S.st.holds.some(h => h && Math.hypot(h[0] - hold[0], h[1] - hold[1]) < 1)) { say('이미 잡고 있는 홀드예요'); return }
-    planning = true; S.target = hold; plan = [];
-    setTimeout(() => {
-      const r = C.planTo(S.st, F.holds, hold, 1500);
-      planning = false;
-      if (r.path) { plan = r.path.slice(); if (plan.length > 1) say(plan.length + '수 만에 가요') }
-      else if (r.partial && r.partial.length) { plan = r.partial.slice(); say('끝까지는 손발이 안 닿아요. 갈 수 있는 데까지 갈게요') }
-      else { S.target = null; S.deny = { h: hold, t0: performance.now() }; say('지금 자리에서는 그 홀드까지 갈 길이 없어요') }
-    }, 0);
+    const go = C.reachable(S.st, F.holds).filter(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1));
+    if (go.length) { pick(go[0]); return }
+    S.deny = { h: hold, t0: performance.now() };
+    const body = [S.st.off[0] + 102, S.st.off[1] + 100], d = Math.hypot(hold[0] - body[0], hold[1] - body[1]);
+    say(d > 170 ? '너무 멀어요. 손발이 닿는 홀드를 골라요' : '지금 자세로는 손이나 발이 닿지 않아요');
   }
   cv.addEventListener('pointerdown', e => {
     if (!S || busy || planning) return;
@@ -73,7 +70,8 @@
     let hold = null, hd = 34;
     for (const q of F.holds) { const d = Math.hypot(q[0] - wx, q[1] - wy); if (d < hd) { hd = d; hold = q } }
     if (!hold) return;
-    plan = []; goTo(hold);   // 가는 중에 다른 홀드를 찍으면 지금 수가 끝난 뒤 새로 찾는다
+    if ((S.tween && S.tween.a < 1) || S.anim) return;   // 움직이는 중에는 다음 동작을 받지 않는다
+    goTo(hold);
   });
   document.getElementById('reset').onclick = reset;
   window.__climbTest = { get S() { return S } };   // 자동 시험용

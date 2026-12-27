@@ -21,10 +21,11 @@ const run = async (n) => { for (let i = 0; i < n; i++) { tick(16); await new Pro
     const cx = Dr.ev(Math.round(S.cam[0])), cy = Dr.ev(Math.round(S.cam[1]));
     // 화면 안 홀드 중 몸 위쪽 아무거나
     const vis = S.wall.filter(q => { const x = q[0] - cx + Dr.W / 2, y = q[1] + 4 - cy + Dr.H * 0.6; return x > 20 && x < 370 && y > 80 && y < 520 && q[1] < S.st.off[1] + 60 });
-    if (!vis.length) break; const q = vis[Math.floor(rnd() * vis.length)];
+    if (!vis.length) break; let q = vis[Math.floor(rnd() * vis.length)];
+    if (k % 2 === 0) { const r = CLIMB.reachable(S.st, S.wall); if (r.length) q = r[0].holds[r[0].moved[0]] }   // 반은 닿는 홀드를 찍는다
     const before = S.st.holds.map(h => h.join(','));
     handler({ clientX: q[0] - cx + Dr.W / 2, clientY: q[1] + 4 - cy + Dr.H * 0.6 }); taps++;
-    await run(400);   // 다 갈 때까지
+    await run(80);
     const msg = els.toast ? els.toast.textContent : ''; msgs[msg] = (msgs[msg] || 0) + 1;
     const S2 = window.__climbTest.S;
     if (S2.st.holds.some(h => Math.hypot(h[0] - q[0], h[1] - q[1]) < 1)) reached++; else if (S2.st.holds.map(h => h.join(',')).join() !== before.join()) partial++; else denied++;
