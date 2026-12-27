@@ -53,16 +53,16 @@
 #adm{position:fixed;left:0;right:0;bottom:0;z-index:30;max-height:64vh;overflow-y:auto;background:#1a1626f2;border-top:2px solid #cfbfb4;color:#f5e7d3;font:14px system-ui,sans-serif;padding:8px;display:none;touch-action:pan-y}
 #adm button,#adm select{background:#261f37;color:#f5e7d3;border:1px solid #cfbfb4;padding:6px 8px;margin:2px;font-weight:700;font-size:14px}
 #adm button.on{background:#f2c14e;color:#1a1626}
-#admZoom{width:100%;height:34vh;display:block;image-rendering:pixelated;background:#3a3642;touch-action:none;margin:4px 0}
+#admZoom{width:100%;height:44vh;display:block;image-rendering:pixelated;background:#3a3642;touch-action:none;margin:4px 0}
 #admInfo{font-size:13px;opacity:.9;margin:2px 4px}
 #admMarks input{width:60%;background:#261f37;color:#f5e7d3;border:1px solid #6a6867;padding:4px}
 #admMarks div{margin:3px 0}`;
   document.head.appendChild(css);
   const btn = document.createElement('button'); btn.id = 'admBtn'; btn.textContent = '관리'; document.getElementById('wrap').appendChild(btn);
   const pan = document.createElement('div'); pan.id = 'adm';
-  pan.innerHTML = `<div><button id="admPause">멈춤</button><button id="admMode">손잡이</button><button id="admUndo">되돌리기</button><button id="admReset">이 자세 원래대로</button><button id="admCopy">글 복사</button><button id="admClose">닫기</button></div>
+  pan.innerHTML = `<div><button id="admPause">멈춤</button><button id="admMode">손잡이</button><button id="admUndo">되돌리기</button><button id="admReset">이 자세 원래대로</button><button id="admCopy">글 복사</button><button id="admSize">크기: 전체</button><button id="admWhere">보는 곳: 가운데</button><button id="admClose">닫기</button></div>
 <div>그립 <select id="admGrip">${GRIPS.map(g => `<option value="${g[0]}">${g[1]}</option>`).join('')}</select> <span id="admPose"></span></div>
-<canvas id="admZoom"></canvas><div id="admInfo">손잡이: 주황 = 위팔·허벅지(어깨·엉덩이에서 돌림), 파랑 = 아래팔·정강이(팔꿈치·무릎에서 굽힘), 초록 = 손·발 끝(끌면 그쪽으로 뻗음), 보라 = 신발(발목에서 돌림). 사람 관절이 굽는 범위 안에서만 움직여요.</div>
+<canvas id="admZoom"></canvas><div id="admInfo">주황 = 어깨·엉덩이, 파랑 = 팔꿈치·무릎, 초록 = 손발 끝, 보라 = 발목. 끌면 사람 관절이 굽는 범위 안에서만 움직여요.</div>
 <div id="admMarks"></div>`;
   document.body.appendChild(pan);
   const $ = id => document.getElementById(id), zc = $('admZoom'), zx = zc.getContext('2d');
@@ -74,6 +74,8 @@
   $('admClose').onclick = () => { A.open = false; A.paused = false; pan.style.display = 'none' };
   $('admPause').onclick = () => { A.paused = !A.paused; upd() };
   $('admMode').onclick = () => { mode = mode === 'handle' ? 'mark' : 'handle'; upd() };
+  $('admSize').onclick = () => { si = (si + 1) % SIZES.length; $('admSize').textContent = '크기: ' + SIZES[si][1] };
+  $('admWhere').onclick = () => { wi = (wi + 1) % WHERE.length; $('admWhere').textContent = '보는 곳: ' + WHERE[wi][1] };
   $('admGrip').onchange = e => { st.grip = window.CLIMB_GRIP = e.target.value; save() };
   $('admUndo').onclick = () => { const u = undo.pop(); if (!u) return; const o = JSON.parse(u); st.edits = o.edits; st.marks = o.marks; save(); applyAll(); for (const k in built) if (!st.edits[k]) rebuild(k); upd() };
   $('admReset').onclick = () => { const k = cur(); if (!k || !st.edits[k]) return; snap(); delete st.edits[k]; save(); rebuild(k); upd() };
@@ -96,17 +98,17 @@
   function cur() { const S = window.__climbTest && __climbTest.S; return S && S.st.pose }
 
   // ---------- 크게 보기: 게임 버퍼에서 사람 둘레를 잘라 정수배로 키운다 ----------
-  const VIEWD = 100;   // 가로로 보여 줄 도트 수
+  const SIZES = [[210, '전체'], [120, '반'], [70, '크게']], WHERE = [[97, '가운데'], [35, '위(손)'], [160, '아래(발)']]; let si = 0, wi = 0;   // 세로로 보여 줄 도트 수, 보는 곳(자세 그림 y)
   let Zm = null;   // 지금 확대 화면의 기준 (pose 좌표 → 확대 화면 좌표)
   function zoomFrame() {
     requestAnimationFrame(zoomFrame);
     if (!A.open) return; const S = window.__climbTest && __climbTest.S, V = window.__climbView; if (!S || !V) return;
     const dpr = window.devicePixelRatio || 1, r = zc.getBoundingClientRect(); const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (zc.width !== w) zc.width = w; if (zc.height !== h) zc.height = h;
-    const k = Math.max(1, Math.floor(w / VIEWD)), vh = Math.floor(h / k), vw = Math.floor(w / k);
+    const span = SIZES[si][0], k = Math.max(1, Math.floor(Math.min(w / (span * .72), h / span))), vh = Math.floor(h / k), vw = Math.floor(w / k);
     const off = S.st.off, cx = Math.round(S.cam[0]), cy = Math.round(S.cam[1]);
     const toDot = p => [Math.round(off[0] + p[0] - cx + Dr.W / 2 / Dr.Z), Math.round(off[1] + p[1] - cy + Dr.H * 0.6 / Dr.Z)];   // pose 좌표 → 버퍼 도트
-    const c = toDot(Dr.PEL); const d0 = [c[0] - Math.floor(vw / 2), c[1] - Math.floor(vh * 0.55)];
+    const c = toDot([Dr.PEL[0], si ? WHERE[wi][0] : 97]); const d0 = [c[0] - Math.floor(vw / 2), c[1] - Math.floor(vh / 2)];
     zx.imageSmoothingEnabled = false; zx.fillStyle = '#3a3642'; zx.fillRect(0, 0, w, h);
     zx.drawImage(V.buf, d0[0] * Dr.Z, d0[1] * Dr.Z, vw * Dr.Z, vh * Dr.Z, 0, 0, vw * k, vh * k);
     Zm = { k, d0, toDot, dpr, rect: r };
