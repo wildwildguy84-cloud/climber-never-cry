@@ -9,6 +9,9 @@ sys.path.insert(0, '/home/claude/hires'); import hand7 as F
 SRC = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/hires/data.js'
 s = open(SRC).read().strip(); d = json.loads(s[len('const CLIMB_DATA='):].rstrip(';'))
 HAIR = {(114,38,20),(147,52,30),(98,35,30),(68,19,23),(41,17,18),(79,52,47)}
+# 손을 지울 때는 손 색(살색·초크·손 테두리)만 지운다. 머리카락·옷·초크백 픽셀은 남긴다 (12-27 몸 위에 구멍 나던 것 고침)
+HANDC = {(247,184,133),(250,205,150),(236,159,117),(248,218,180),(204,120,100),(218,176,152),(236,151,99),(245,231,211),(157,74,66),(237,206,207),(207,191,180),(157,118,100),(164,140,185),(232,215,212)}
+def handpx(a, y, x): return 0 <= y < a.shape[0] and 0 <= x < a.shape[1] and a[y, x, 3] and tuple(int(v) for v in a[y, x, :3]) in HANDC
 LMAX = 3
 def dec(u): return np.array(Image.open(io.BytesIO(base64.b64decode(u.split(',',1)[1]))).convert('RGBA'))
 def uri(a):
@@ -42,7 +45,7 @@ for k, p in d['poses'].items():
         # 원본 손(손등·엄지·남은 끝마디 조각) 지우기: 손목 줄 위, 손 둘레 상자 안의 살 픽셀 (머리카락은 남김)
         for y in range(max(0, fy - 8), fy + 1 + o):
             for x in range(max(0, lo - 4), min(a.shape[1], hi + 5)):
-                if skin(a, y, x): a[y, x, 3] = 0
+                if handpx(a, y, x): a[y, x, 3] = 0
         fr = rows[9] or rows[8] or rows[o]
         fc = (fr[0] + fr[1]) / 2 if fr else cx
         # 화면 기준 오른손 그림(엄지 왼쪽). 왼손(left)은 좌우를 뒤집어 그린다

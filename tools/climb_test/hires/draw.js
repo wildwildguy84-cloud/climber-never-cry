@@ -66,10 +66,20 @@
       // 확정된 발 3가지 (12-27): 'tip' 높이 올린 다리=뒤꿈치 든 신발, 'smear' 옆으로 벌린 다리=뒤꿈치 낮춘 신발, 'out' 안쪽으로 돌린 다리=뒤집어 바깥 모서리. 발목 구멍과 밑창 맨 아래 줄은 기본 신발 자리 그대로
       const V = sh[3], SB = V === 'tip' ? SHOE_TIP : V === 'smear' ? SHOE_SMEAR : SHOE, lf = V === 'out' ? !sh[2] : sh[2];
       const vdx = V === 'tip' ? (sh[2] ? -1 : 1) : V === 'out' ? (sh[2] ? 4 : -4) : 0, vdy = (V === 'tip' || V === 'smear') ? -1 : 0;
-      const rows = lf ? SB : SB.map(r => r.split('').reverse().join('')), x0 = sx(off[0] + sh[0] + dx) + vdx, y0 = sy(off[1] + sh[1] + dy) + vdy;
+      // 신발이 다리에서 떨어지지 않게 (12-27): 옆으로는 6칸까지만 옮기고, 발목 구멍은 종아리 끊은 줄보다 아래에
+      const lc = P.legcut && P.legcut[m];
+      if (!eo) { dx = Math.max(-6, Math.min(6, dx)); if (lc) dy = Math.max(dy, lc[0] + 1 - (sh[1] + 1) - vdy) }
+      const X = sx(off[0]), Y = sy(off[1]);
+      const rows = lf ? SB : SB.map(r => r.split('').reverse().join('')), x0 = X + sh[0] + dx + vdx, y0 = Y + sh[1] + dy + vdy;
       if (eo && eo.a) { shoeRot(ctx, rows, x0, y0, sh[2] ? 9 : 4, 1, eo.a); continue }
-      if (dy > 0 && !eo) {   // 신발을 내린 만큼 발목(살)을 이어 그린다
-        const r1 = rows[1]; for (let i = 0; i < r1.length; i++) { const ch = r1[i]; if (ch === '.') continue; ctx.fillStyle = ch === 'K' ? '#ec9f75' : '#9d4a42'; ctx.fillRect(x0 + i, y0 - dy + 1, 1, dy) }
+      if (lc) {   // 종아리 끊은 줄의 색 순서 그대로, 폭을 발목 굵기로 줄이며 신발 발목 구멍까지 잇는다
+        const yc = lc[0], cols = lc[2], w0 = cols.length, c0 = lc[1] + (w0 - 1) / 2 + 0.5;
+        const ac = sh[0] + dx + (sh[2] ? 8.5 : 4.5) + 0.5, ar = sh[1] + 1 + dy + vdy;
+        for (let y = yc + 1; y <= ar + 1; y++) {
+          const tt = (y - yc) / (ar + 1 - yc), w = Math.max(4, Math.round(w0 + (6 - w0) * Math.min(1, tt * 1.15)));
+          const c = c0 + (ac - c0) * tt, l = Math.round(c - w / 2);
+          for (let i = 0; i < w; i++) { ctx.fillStyle = cols[Math.round(i * (w0 - 1) / Math.max(1, w - 1))]; ctx.fillRect(X + l + i, Y + y, 1, 1) }
+        }
       }
       for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const ch = rows[j][i]; if (ch === '.') continue; ctx.fillStyle = SHOE_C[ch]; ctx.fillRect(x0 + i, y0 + j, 1, 1) }
     }
