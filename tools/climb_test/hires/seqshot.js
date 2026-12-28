@@ -24,13 +24,13 @@ global.CLIMB_DATA = require(dir + '/data_node.js'); const D = CLIMB_DATA, C = re
     if (!fr.length) for (const a of [0, 0.5, 1]) seq.push(['밀림' + a, { st: st2, wall: F.holds, cand: [], cam, tween: { from: st.off, to: c.off, a } }]);
     for (const dy of [4, 2]) seq.push(['내려앉음' + dy, { st: Object.assign({}, st2, { off: [st2.off[0], st2.off[1] + dy] }), wall: F.holds, cand: [], cam, snapOff: st2.off }]); seq.push(['후', { st: st2, wall: F.holds, cand: [], cam }]);
     const cvs = seq.map(([tag, S]) => [tag, render(S, `${moves}:${tag}`)]);
-    if (foot && shots.length < +(process.env.ROWS || 6) && moves >= +(process.env.SKIP || 0)) shots.push(cvs);
+    if (foot && shots.length < +(process.env.ROWS || 6) && (!process.env.FILTER || new RegExp(process.env.FILTER).test(st.pose + ' ' + st2.pose + ' ' + fr.map(f => f.pose).join(' ')))) shots.push(cvs);
     st = st2; moves++;
   }
   // 발을 움직인 수(사이 프레임 있는 것) 6개: 줄마다 한 수, 칸마다 한 프레임 (아래 몸 쪽)
-  const cw = 390, ch = 400, Zs = 1, cols = Math.max(...shots.map(r => r.length), 1);
+  const cw = 390, ch = 470, Zs = 1, cols = Math.max(...shots.map(r => r.length), 1);
   const big = createCanvas(cols * cw * Zs, shots.length * ch * Zs), b = big.getContext('2d'); b.imageSmoothingEnabled = false;
-  shots.forEach((row, i) => row.forEach(([tag, cv], j) => b.drawImage(cv, 0, 290, cw, ch, j * cw * Zs, i * ch * Zs, cw * Zs, ch * Zs)));
+  shots.forEach((row, i) => row.forEach(([tag, cv], j) => b.drawImage(cv, 0, 230, cw, ch, j * cw * Zs, i * ch * Zs, cw * Zs, ch * Zs)));
   fs.writeFileSync(out, big.toBuffer('image/png'));
   console.log(JSON.stringify({ moves, frames: stat.frames, ankleLen: stat.ankleLen, bad: stat.bad.length, badEx: Object.entries(stat.bad.reduce((a,b)=>{const k=b[1]+" m"+b[2]+" n"+b[3];a[k]=(a[k]||0)+1;return a},{})), rows: shots.map(r => r.map(x => x[0]).join(' / ')) }));
 })();

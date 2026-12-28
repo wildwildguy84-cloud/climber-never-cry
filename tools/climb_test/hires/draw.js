@@ -69,18 +69,24 @@
       const vdx = V === 'tip' ? (sh[2] ? -1 : 1) : V === 'out' ? (sh[2] ? 4 : -4) : 0, vdy = (V === 'tip' || V === 'smear') ? -1 : 0;
       // 신발이 다리에서 떨어지지 않게 (12-27), 발목이 흐느적거리지 않게 (12-28): 옆으로는 4칸까지만 옮긴다. 신발을 홀드 안으로 밀어 넣지 않는다
       const lc = P.legcut && P.legcut[m];
-      if (!eo) dx = Math.max(-4, Math.min(4, dx));
+      const dxRaw = dx; if (!eo) dx = Math.max(-8, Math.min(8, dx));   // 발목을 이어 그리는 발은 아래 '줄 수만큼만 옆으로' 규칙이 따로 막는다 (12-28)
+      const dx0 = dxRaw, dy0 = dy;
+      if (!eo && !lc && h) { dx = Math.max(-4, Math.min(4, dx)); dy = Math.max(-1, Math.min(3, dy)) }   // 12-28: 무릎 밑에 숨긴 발(L·R 자세, 발목 잇기 없음)은 무릎에서 떨어지지 않게 조금만 옮긴다
       if (!eo && lc) {   // 12-28: 자세가 바뀌는 사이 프레임에서 신발이 정강이 위로 올라가거나(겹침) 발목이 길게 늘어나지 않게, 발목은 3~9줄 안에서만. 멈춘 자세는 홀드 고를 때 이미 이 안이라 밑창이 그대로 붙는다
         const nb = sh[1] + 2 + vdy - lc[0]; dy = Math.max(Math.min(-1, 3 - nb), Math.min(Math.max(3, 9 - nb), dy));
+        // 발목이 짧을 때 신발을 옆으로 많이 옮기면 정강이 끝과 모서리만 닿아 떨어져 보인다: 줄 수만큼만 옆으로 (12-28)
+        const n_ = nb + dy, c0_ = lc[1] + (lc[2].length - 1) / 2 + 0.5, a0 = sh[0] + (sh[2] ? 8.5 : 4.5) + 0.5, lim = Math.max(1, n_ - 1) + Math.max(0, (lc[2].length - 6) / 2);
+        if (Math.abs(a0 + dx - c0_) > lim) dx = Math.round(Math.max(c0_ - lim, Math.min(c0_ + lim, a0 + dx)) - a0);
       }
       const X = sx(off[0]), Y = sy(off[1]);
       const rows = lf ? SB : SB.map(r => r.split('').reverse().join('')), x0 = X + sh[0] + dx + vdx, y0 = Y + sh[1] + dy + vdy;
+      if (root.CLIMB_DBG && !lc) root.CLIMB_DBG.push({ m, nolc: 1, dx0, dy0, dx, dy, held: !!h, pose: S.st.pose, x: x0 * Z, y: y0 * Z, sw: rows[0].length * Z, shh: rows.length * Z });
       if (eo && eo.a) { shoeRot(ctx, rows, x0, y0, sh[2] ? 9 : 4, 1, eo.a); continue }
       if (lc) {   // 발목: 원본 정강이 끝(끊은 줄) 색 그대로, 굵기는 신발 입구(6도트)까지만 줄이고, 신발 바로 위 두 줄은 곧게 세운다
         const yc = lc[0], cols = lc[2], w0 = cols.length, c0 = lc[1] + (w0 - 1) / 2 + 0.5;
         const ac = sh[0] + dx + (sh[2] ? 8.5 : 4.5) + 0.5, ar = sh[1] + 1 + dy + vdy, n = ar + 1 - yc;
         const inner = cols.length > 2 ? cols.slice(1, -1) : cols, edge = '#9d4a42';
-        if (root.CLIMB_DBG) root.CLIMB_DBG.push({ m, n: ar + 1 - yc, dx, dy, held: !!h, pose: S.st.pose, x: x0 * Z, y: y0 * Z });
+        if (root.CLIMB_DBG) root.CLIMB_DBG.push({ m, n: ar + 1 - yc, dx, dy, held: !!h, pose: S.st.pose, x: x0 * Z, y: y0 * Z, sw: rows[0].length * Z, shh: rows.length * Z });
         for (let y = yc + 1; y <= ar + 1; y++) {
           const k = y - yc, tt = n <= 2 ? 1 : Math.min(1, k / (n - 2));
           const w = Math.max(6, Math.round(w0 + (6 - w0) * tt)), c = c0 + (ac - c0) * tt, l = Math.round(c - w / 2);

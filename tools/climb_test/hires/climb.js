@@ -3,7 +3,7 @@
 // 사지 순서: 0 왼손, 1 오른발, 2 오른손, 3 왼발. 좌표는 게임 픽셀(2픽셀 = 1도트).
 (function (root) {
   const D = (typeof CLIMB_DATA !== 'undefined') ? CLIMB_DATA : root.CLIMB_DATA;
-  const P = D.poses, NEXT = D.next, KEYS = Object.keys(P);
+  const P = D.poses, NEXT = D.next, KEYS = Object.keys(P).filter(k => !P[k].broken || (typeof process !== "undefined" && process.env && process.env.KEEPBROKEN));   // broken: 원본 조합에서 팔뚝이 빠져 손이 떨어져 보이는 자세 (12-28)
   const HASGEN = KEYS.some(k => P[k].gen);
   const KEYS_GEN = (typeof process !== 'undefined' && process.env && process.env.GENALL) ? KEYS : (HASGEN ? KEYS.filter(k => P[k].gen) : KEYS);   // 벽을 까는 길잡이가 쓰는 자세(예전 164가지)
   let GENONLY = false;
@@ -44,6 +44,22 @@
     if ((i === 1 || i === 3) && h && D.holdTop && HN) { const ht = D.holdTop[hIdx(h)], top = ht ? ht[1] - 11 : 0, dy = top + (D.footLift || 0) - d; return dy >= FDY[0] && dy <= FDY[1] }
     return d >= TYLO[i] && d <= TYHI[i];
   };
+  // 12-28 ('검수안했어?'): 멈춘 자세에서 딛은 발마다, 화면에서 신발을 홀드 위에 실제로 놓을 수 있는지 본다 (draw.js 신발 규칙과 같게).
+  // 옆으로 4칸 넘게 옮겨야 하거나, 발목이 짧은데 옆으로 많이 옮겨야 하면 신발이 홀드에서 비켜나 떠 보이므로 그 자리로는 안 간다
+  function footDrawOk(kb, h2, ox, oy) {
+    const Q = P[kb], LC = Q.legcut, SH = Q.shoes; if (!SH) return true;
+    for (const i of [1, 3]) {
+      const h = h2[i], sh = SH[i], tp = Q.tips[i]; if (!h || !sh || !tp) continue;
+      const dx = Math.round(h[0] - (tp[0] + ox)), lc = LC && LC[i]; if (Math.abs(dx) > (lc ? 8 : 4)) return false;
+      if (!lc || !D.holdTop || !HN) continue;
+      const ht = D.holdTop[hIdx(h)], top = ht ? ht[1] - 11 : 0, dy = Math.round(h[1] + top - (tp[1] - (D.footLift || 0) + oy));
+      const V = sh[3], vdy = (V === 'tip' || V === 'smear') ? -1 : 0, nb = sh[1] + 2 + vdy - lc[0];
+      const dyc = Math.max(Math.min(-1, 3 - nb), Math.min(Math.max(3, 9 - nb), dy)); if (dyc !== dy) return false;
+      const n_ = nb + dy, c0 = lc[1] + (lc[2].length - 1) / 2 + 0.5, a0 = sh[0] + (sh[2] ? 8.5 : 4.5) + 0.5, lim = Math.max(1, n_ - 1) + Math.max(0, (lc[2].length - 6) / 2);
+      if (!(typeof process !== "undefined" && process.env && process.env.NOSHEAR) && Math.abs(a0 + dx - c0) > lim) return false;
+    }
+    return true;
+  }
   function fits(tb, holds, held) {
     let mx = 0, my = 0;
     for (const i of held) { mx += holds[i][0] - tb[i][0]; my += holds[i][1] - tb[i][1] }
@@ -117,6 +133,8 @@
           }
           nh = placeNew(nh, m, old, wall, past.map(h => h[m])); if (!nh) continue;
           const h2 = holds.slice(); h2[m] = nh; if (rel >= 0) h2[rel] = null;
+          // 12-28: 무릎 밑에 숨긴 발(L·R 자세, 발목 잇기 없음)은 신발을 옆으로 4칸까지만 옮길 수 있다. 그보다 먼 홀드면 신발이 홀드에서 비켜나 떠 보인다
+          if (!footDrawOk(kb, h2, ox, oy)) continue;
           out.push({ pose: kb, off: [ox, oy], holds: h2, moved: [m], err: e });
           break;
         }

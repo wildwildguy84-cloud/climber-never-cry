@@ -46,9 +46,27 @@ def cut(a, sh, cutn=3, other=None):
     cols = ['#%02x%02x%02x' % tuple(int(v) for v in a[yc, x, :3]) for x in range(l0, r0 + 1)]
     lo, hi = min(l0, int(ac)) - 10, max(r0, int(ac)) + 10
     def near_other(y, x): return other is not None and abs(x - other[0]) <= 8 and other[1] - 14 <= y <= other[1] + 6
-    for y in range(yc + 1, max(bot, ay) + 14):           # 끊은 줄 아래 원본 다리·발 (다리 색·그늘만, 옷·머리·다른 발은 남김)
-        for x in range(max(0, lo), min(a.shape[1], hi + 1)):
-            if 0 <= y < a.shape[0] and a[y, x, 3] and not near_other(y, x) and tuple(int(v) for v in a[y, x, :3]) in (LEGC | DARK): a[y, x, 3] = 0
+    # 12-28 (폰 화면 '엉덩이'): 상자 안을 통째로 지우면 무릎 올린 자세에서 반바지·엉덩이·초크백까지 잘려 나갔다.
+    # 이제는 끊은 줄 바로 아래 정강이에서 시작해 다리 색으로 이어진 부분만 지운다. 옷 색 둘레 2칸은 절대 안 지운다.
+    H_, W_ = a.shape[:2]; LD = LEGC | DARK
+    col = lambda y, x: tuple(int(v) for v in a[y, x, :3])
+    cloth = np.zeros((H_, W_), bool)
+    for y in range(max(0, yc - 30), min(H_, max(bot, ay) + 16)):
+        for x in range(max(0, lo - 12), min(W_, hi + 13)):
+            if a[y, x, 3] and col(y, x) not in LD: cloth[y, x] = True
+    prot = cloth.copy()
+    for _ in range(2):
+        q = prot.copy(); q[1:] |= prot[:-1]; q[:-1] |= prot[1:]; q[:, 1:] |= prot[:, :-1]; q[:, :-1] |= prot[:, 1:]; prot = q
+    ok = lambda y, x: yc < y < max(bot, ay) + 14 and lo <= x <= hi and 0 <= y < H_ and 0 <= x < W_ and a[y, x, 3] and not prot[y, x] and not near_other(y, x) and col(y, x) in LD
+    seen_f = set(); st_ = [(yc + 1, x) for x in range(l0, r0 + 1) if ok(yc + 1, x)]
+    for p_ in st_: seen_f.add(p_)
+    while st_:
+        cy, cx = st_.pop()
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                np_ = (cy + dy, cx + dx)
+                if np_ not in seen_f and ok(*np_): seen_f.add(np_); st_.append(np_)
+    for cy, cx in seen_f: a[cy, cx, 3] = 0
     # 남은 자투리 점(옛 신발·끈 조각): 상자 안에서 떨어진 작은 덩어리(24픽셀 미만, 상자 가장자리에 안 닿음)만 지운다. 반바지·몸은 남김
     y0b, y1b, x0b, x1b = yc + 1, max(bot, ay) + 14, max(0, lo), min(a.shape[1] - 1, hi)
     seen = set()
@@ -66,7 +84,8 @@ def cut(a, sh, cutn=3, other=None):
             xs_ = [c[1] for c in comp]; per = {}
             for cy, cx in comp: per[cy] = per.get(cy, 0) + 1
             thin = (max(xs_) - min(xs_) <= 2 or max(per.values()) <= 2) and len(comp) <= 40   # 가는 줄(원본 다리 테두리 조각, 비스듬한 것도 12-28)
-            if (len(comp) < 24 and not edge) or thin:
+            legonly = all(tuple(int(v) for v in a[cy, cx, :3]) in (LEGC | DARK) and not prot[cy, cx] for cy, cx in comp)
+            if legonly and ((len(comp) < 24 and not edge) or thin):
                 for cy, cx in comp: a[cy, cx, 3] = 0
     return [yc, l0, cols]
 stat = {'cut': 0, 'nocut': 0, 'tip': 0, 'smear': 0, 'out': 0}
@@ -75,15 +94,79 @@ for k, p in d['poses'].items():
     B0 = BASE_F if k.endswith('-f') else BASE
     vfeet = ([1, 3] if lab == 'stem' else [m for m in (1, 3) if p['shoes'][m] and tuple(p['shoes'][m][:2]) != B0[m]]) if kind else []
     a = dec(d['img'][k]); lc = [None, None, None, None]
+    # 12-28: L·R 자세에 팔 arm2(팔꿈치를 내린 팔)를 붙인 원본 조합은 팔꿈치 아래가 빠져 손이 떨어져 보였다.
+    # 같은 팔을 쓴 N 자세 원본에서 팔꿈치 부분만(몸통은 같은 그림) 빈 자리에 옮겨 붙인다
+    if k[:2] in ('R-', 'L-'):
+        pa = k.split('+')[0].split('-')
+        if len(pa) >= 3:
+            src = 'N-' + pa[1] + '-' + pa[2] + ('-f' if k.endswith('-f') else '')
+            for want, (x0b, x1b) in (((k.startswith('R-') and pa[2] == 'arm2'), (118, 148)), ((k.startswith('L-') and pa[1] == 'arm2'), (62, 94))):
+                if want and src in d['img']:
+                    b = dec(d['img'][src])
+                    for y in range(60, 84):
+                        for x in range(x0b, x1b):
+                            if b[y, x, 3] and not a[y, x, 3]: a[y, x] = b[y, x]
+                    stat['armfix'] = stat.get('armfix', 0) + 1
     def ank(m):
         sh = p['shoes'][m]; return (sh[0] + (8.5 if sh[2] else 4.5), sh[1] + 1) if sh else None
     for m in (1, 3):
         sh = p['shoes'][m]
         if not sh: continue
+        # 12-28 (폰 '엉덩이'): 무릎을 몸 앞으로 접은 L(왼발)·R(오른발) 자세는 원본에 정강이가 없고 무릎 밑이 엉덩이와 이어져 있다.
+        # 끊으면 무릎이 몸에서 떨어지고 엉덩이가 파여서, 원본 그대로 두고 신발만 무릎 밑에 그린다
+        if (k.startswith('L-') and m == 3) or (k.startswith('R-') and m == 1): continue
         c = cut(a, sh, other=ank(4 - m))
         if c: lc[m] = c; stat['cut'] += 1
         else: stat['nocut'] += 1
         if m in vfeet: p['shoes'][m] = sh[:3] + [kind]; stat[kind] += 1
+    # 12-28 ('검수안했어?'): 손을 그린 채로 몸에서 떨어진 작은 조각(손 바꿀 때 남은 점 등)은 지우고,
+    # 그래도 큰 조각이 떨어져 있으면(원본 조합에서 팔뚝이 빠진 자세) 게임에서 쓰지 않게 broken 표시
+    un = a[:, :, 3] > 0; HM = np.zeros_like(un)
+    for hm in (0, 2):
+        hd = (p.get('hands') or [None] * 4)[hm]
+        if not hd: continue
+        fr = d['handImg'].get(('L' if hd[2] else 'R') + str(hd[3]))
+        if not fr: continue
+        for f in (0, 5):
+            hi_ = dec(fr[f])[:, :, 3] > 0; y0, x0 = hd[1], hd[0]
+            for yy, xx in zip(*np.nonzero(hi_)):
+                Y, X = y0 + yy, x0 + xx
+                if 0 <= Y < un.shape[0] and 0 <= X < un.shape[1]: HM[Y, X] = True
+    U = un | HM; labm = -np.ones(U.shape, int); comps = []
+    for y0_, x0_ in zip(*np.nonzero(U)):
+        if labm[y0_, x0_] >= 0: continue
+        q = [(y0_, x0_)]; labm[y0_, x0_] = len(comps); pts = []
+        while q:
+            cy, cx = q.pop(); pts.append((cy, cx))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    ny, nx = cy + dy, cx + dx
+                    if 0 <= ny < U.shape[0] and 0 <= nx < U.shape[1] and U[ny, nx] and labm[ny, nx] < 0: labm[ny, nx] = len(comps); q.append((ny, nx))
+        comps.append(pts)
+    comps.sort(key=len, reverse=True); p.pop('broken', None)
+    # 그림만 놓고 본 덩어리: 몸 본체에 안 붙은 작은 조각(손 바꾸며 남은 자국 등)은 손 그림에 닿아 있어도 지운다
+    lab2 = -np.ones(un.shape, int); sc = []
+    for y0_, x0_ in zip(*np.nonzero(un)):
+        if lab2[y0_, x0_] >= 0: continue
+        q = [(y0_, x0_)]; lab2[y0_, x0_] = len(sc); pts2 = []
+        while q:
+            cy, cx = q.pop(); pts2.append((cy, cx))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    ny, nx = cy + dy, cx + dx
+                    if 0 <= ny < un.shape[0] and 0 <= nx < un.shape[1] and un[ny, nx] and lab2[ny, nx] < 0: lab2[ny, nx] = len(sc); q.append((ny, nx))
+        sc.append(pts2)
+    sc.sort(key=len, reverse=True)
+    for pts2 in sc[1:]:
+        if len(pts2) < 30:
+            for y, x in pts2: a[y, x, 3] = 0
+            stat['dots2'] = stat.get('dots2', 0) + 1
+    for pts in comps[1:]:
+        if len(pts) < 30 and not any(HM[y, x] for y, x in pts):
+            for y, x in pts: a[y, x, 3] = 0
+            stat['dots'] = stat.get('dots', 0) + 1
+        else: p['broken'] = True
+    if p.get('broken'): stat['broken'] = stat.get('broken', 0) + 1
     p['legcut'] = lc; d['img'][k] = uri(a)
 print(stat)
 js = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
