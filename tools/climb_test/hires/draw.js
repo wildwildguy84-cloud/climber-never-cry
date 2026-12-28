@@ -76,7 +76,7 @@
       const dx0 = dxRaw, dy0 = dy;
       if (!eo && !lc && h) { dx = Math.max(-4, Math.min(4, dx)); dy = Math.max(-1, Math.min(3, dy)) }   // 12-28: 무릎 밑에 숨긴 발(L·R 자세, 발목 잇기 없음)은 무릎에서 떨어지지 않게 조금만 옮긴다
       if (!eo && lc) {   // 12-28: 자세가 바뀌는 사이 프레임에서 신발이 정강이 위로 올라가거나(겹침) 발목이 길게 늘어나지 않게, 발목은 3~9줄 안에서만. 멈춘 자세는 홀드 고를 때 이미 이 안이라 밑창이 그대로 붙는다
-        const nb = sh[1] + 2 + vdy - lc[0]; dy = Math.max(Math.min(-1, 3 - nb), Math.min(Math.max(3, 9 - nb), dy));
+        const nb = sh[1] + 2 + vdy - lc[0]; dy = Math.max(Math.min(-1, 3 - nb), Math.min((V ? Math.max(3, 9 - nb) : Math.max(Math.min(-1, 3 - nb), 9 - nb)), dy));
         // 발목이 짧을 때 신발을 옆으로 많이 옮기면 정강이 끝과 모서리만 닿아 떨어져 보인다: 줄 수만큼만 옆으로 (12-28)
         // 발목은 정강이가 내려오던 방향 그대로 곧게 (12-28 '발목 꺾였다고'): 신발 입구 가운데를 그 줄에서 2칸 안으로만
         const n_ = nb + dy, c0_ = lc[1] + (lc[2].length - 1) / 2 + 0.5, a0 = sh[0] + (sh[2] ? 8.5 : 4.5) + 0.5, ex = V ? c0_ : c0_ + (lc[3] || 0) * n_, lim = V ? Math.max(1, n_ - 1) + Math.max(0, (lc[2].length - 6) / 2) : 2;   // 확정된 발 3가지(V)는 확정 때 모양 그대로
@@ -93,7 +93,7 @@
           if (cover >= 2) {
             dy = top - 1 - (sy(so[1]) + sh[1] + vdy + sole.h - 1);
             if (!lc) dy = Math.max(-1, Math.min(3, dy));
-            else { const nb = sh[1] + 2 + vdy - lc[0]; dy = Math.max(Math.min(-1, 3 - nb), Math.min(Math.max(3, 9 - nb), dy)) }
+            else { const nb = sh[1] + 2 + vdy - lc[0]; dy = Math.max(Math.min(-1, 3 - nb), Math.min((V ? Math.max(3, 9 - nb) : Math.max(Math.min(-1, 3 - nb), 9 - nb)), dy)) }
           }
         }
       }

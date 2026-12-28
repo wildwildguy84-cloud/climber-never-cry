@@ -17,7 +17,7 @@ global.CLIMB_DATA = require(dir + '/data_node.js'); const D = CLIMB_DATA, C = re
   // 손 그림이 다 읽히게 한 번 그려 둔다
   Dr.draw(warm.getContext('2d'), { st, wall: F.holds, cand: [], cam: [0, 0] }, img, 100000); await new Promise(r => setTimeout(r, 300));
   while (moves < N) {
-    const r = C.reachable(st, F.holds); if (!r.length) break; const c = r[Math.floor(rnd() * r.length)];
+    let r = C.reachable(st, F.holds); if (!r.length) r = C.rescue(st, F.holds, rnd).cand; if (!r.length) break; const c = process.env.UP && rnd() < 0.7 ? r.slice().sort((a, b) => a.off[1] - b.off[1])[0] : r[Math.floor(rnd() * r.length)];
     const fr = C.betweenFrames(st, c), st2 = C.advance(st, c), cam = [c.off[0] + Dr.PEL[0], c.off[1] + Dr.PEL[1] - 40], foot = c.moved.some(m => m === 1 || m === 3);
     const seq = [['전', { st, wall: F.holds, cand: [], cam }]];
     for (const f of fr) { const hs = st2.holds.slice(); if (f.free != null) hs[f.free] = null; seq.push(['사이' + (f.free != null ? '(발' + f.free + ' 공중)' : ''), { st: Object.assign({}, st2, { pose: f.pose, off: f.off, holds: hs }), wall: F.holds, cand: [], cam, snapOff: f.off }]) }

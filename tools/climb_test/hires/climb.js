@@ -5,6 +5,7 @@
   const D = (typeof CLIMB_DATA !== 'undefined') ? CLIMB_DATA : root.CLIMB_DATA;
   const P = D.poses, NEXT = D.next, KEYS = Object.keys(P).filter(k => !P[k].broken || (typeof process !== "undefined" && process.env && process.env.KEEPBROKEN));   // broken: 원본 조합에서 팔뚝이 빠져 손이 떨어져 보이는 자세 (12-28)
   const HASGEN = KEYS.some(k => P[k].gen);
+  const KEYS_NC = KEYS.filter(k => !P[k].combo);
   const KEYS_GEN = (typeof process !== 'undefined' && process.env && process.env.GENALL) ? KEYS : (HASGEN ? KEYS.filter(k => P[k].gen) : KEYS);   // 벽을 까는 길잡이가 쓰는 자세(예전 164가지)
   let GENONLY = false;
   const TOL0 = [5, 8, 5, 8];            // 손은 5px, 발은 8px 안에 닿아 있어야 한다
@@ -15,9 +16,10 @@
   const MAXBASE = 6;                   // 기본 오르기는 6번까지 연속, 다른 동작은 바로 이어서 나오지 않는다
   const hyp = (x, y) => Math.hypot(x, y);
   const FAR = (dx, dy) => Math.hypot(dx / 27, dy / 19);   // 1 이상이면 홀드 그림끼리 닿지 않는다
+  const CRB = (typeof process !== "undefined" && process.env && process.env.CRB) ? JSON.parse(process.env.CRB) : [5, 120];
   const isBase = k => /^[NRL]-/.test(k);
   const isMid = k => /h[RL]/.test(k.split('+')[0]);   // 사이 자세 (스테밍·한 발 서기에서 다리 한쪽만 기본 다리)
-  const W = (typeof process !== 'undefined' && process.env && process.env.WTS) ? JSON.parse(process.env.WTS) : { rise: 0.4, fresh: 3, varied: 2, rare: 6, hy: 14, up: 30, effort: 6 };
+  const W = (typeof process !== 'undefined' && process.env && process.env.WTS) ? JSON.parse(process.env.WTS) : { rise: 0.4, fresh: 3, varied: 2, rare: 6, hy: 14, up: 30, effort: 6, reuse: 8, stretch: 2, st0: 150 };
   function label(k) { return P[k].label }
   function fit(tb, holds, held) {
     let mx = 0, my = 0;
@@ -39,7 +41,7 @@
   // 발: 신발 밑창이 그려진 홀드 윗면에 닿는 높이로 판단한다 (12-28: 화면에서 신발을 위아래로 크게 옮기면 발목이 늘어나거나 신발이 정강이를 덮어 깨져 보임)
   const HN = D.holds ? D.holds.length : 0;
   function hIdx(h) { const k = (Math.round(h[0]) * 73856093) ^ (Math.round(h[1]) * 19349663); return ((k % HN) + HN) % HN }
-  const FDY = (typeof process !== 'undefined' && process.env && process.env.FDY) ? JSON.parse(process.env.FDY) : [-1, 3];   // 화면에서 신발을 위아래로 옮기는 칸 허용
+  const FDY = (typeof process !== 'undefined' && process.env && process.env.FDY) ? JSON.parse(process.env.FDY) : [-4, 6];   // 몸을 맞출 때 발 위아래 허용 (12-28: -1~3 → -4~6. 신발이 실제로 맞는지는 footDrawOk·soleOk가 그림 그대로 본다. 좁으면 길잡이가 깐 홀드를 사람이 못 딛음)
   const vOk = (i, d, h) => {
     if ((i === 1 || i === 3) && h && D.holdTop && HN) { const ht = D.holdTop[hIdx(h)], top = ht ? ht[1] - 11 : 0, dy = top + (D.footLift || 0) - d; return dy >= FDY[0] && dy <= FDY[1] }
     return d >= TYLO[i] && d <= TYHI[i];
@@ -47,6 +49,8 @@
   // 12-28 ('검수안했어?'): 멈춘 자세에서 딛은 발마다, 화면에서 신발을 홀드 위에 실제로 놓을 수 있는지 본다 (draw.js 신발 규칙과 같게).
   // 옆으로 4칸 넘게 옮겨야 하거나, 발목이 짧은데 옆으로 많이 옮겨야 하면 신발이 홀드에서 비켜나 떠 보이므로 그 자리로는 안 간다
   // 12-28: 화면(draw.js)과 같은 방법으로 밑창 아래 실제 홀드 윗면에 맞춘 위아래 옮김이 발목이 버티는 범위 안이고, 밑창 아래에 홀드가 2칸 넘게 있어야 한다
+  const NOFDO = typeof process !== 'undefined' && process.env && process.env.NOFDO;
+  const NOHALF = typeof process !== "undefined" && process.env && process.env.NOHALF;
   function soleOk(Q, i, h, ox, oy) {
     if (!D.holdProf || !D.shoeSole || !HN) return true;
     const sh = Q.shoes[i], tp = Q.tips[i], V = sh[3], lf = V === 'out' ? !sh[2] : sh[2], sole = D.shoeSole[V === 'tip' ? 'TIP' : V === 'smear' ? 'SMEAR' : 'SHOE'], prof = D.holdProf[hIdx(h)];
@@ -60,20 +64,23 @@
     tops.sort((a, b) => a - b); const K = Math.min(tops.length, Math.min(4, Math.max(3, sole.cols.length - 1))); top = K ? tops[K - 1] : 1e9;   // draw.js와 같게: K칸이 받치는 높이
     // 밑창이 실제로 닿는 칸(가장 높은 윗면에서 1칸 안)이 4칸 이상 (발끝 신발은 3칸) (홀드 모서리에 발끝만 걸치지 않게)
     if (tops.filter(y => y <= top + 1).length < (typeof process !== "undefined" && process.env && process.env.NEED ? +process.env.NEED : Math.min(4, Math.max(3, sole.cols.length - 1)))) return false;
+    // 12-28: 밑창 아래 홀드가 받치는 높이보다 2칸 넘게 솟은 곳이 있으면 신발이 홀드에 박혀 보인다. 밑창 절반 넘게 홀드 위에 있어야 한다 (발끝만 걸치고 나머지가 허공에 뜨지 않게)
+    if (!NOHALF && K && tops[0] < top - 2) return false;
+    if (!NOHALF && tops.filter(y => y <= top + 1).length < Math.ceil(sole.cols.length / 2)) return false;
     const dy = top - 1 - (Math.round(oy) + sh[1] + vdy + sole.h - 1);
     if (!lc) return dy >= -1 && dy <= 3;
-    const nb = sh[1] + 2 + vdy - lc[0]; return dy >= Math.min(-1, 3 - nb) && dy <= Math.max(3, 9 - nb);
+    const nb = sh[1] + 2 + vdy - lc[0]; return dy >= Math.min(-1, 3 - nb) && dy <= (V ? Math.max(3, 9 - nb) : Math.max(Math.min(-1, 3 - nb), 9 - nb));
   }
-  function footDrawOk(kb, h2, ox, oy) {
+  function footDrawOk(kb, h2, ox, oy, only) {
     const Q = P[kb], LC = Q.legcut, SH = Q.shoes; if (!SH) return true;
-    for (const i of [1, 3]) {
+    for (const i of (only ? [only] : [1, 3])) {
       const h = h2[i], sh = SH[i], tp = Q.tips[i]; if (!h || !sh || !tp) continue;
       if (!soleOk(Q, i, h, ox, oy)) return false;
       const dx = Math.round(h[0] - (tp[0] + ox)), lc = LC && LC[i]; if (Math.abs(dx) > (lc ? 8 : 4)) return false;
       if (!lc || !D.holdTop || !HN) continue;
       const ht = D.holdTop[hIdx(h)], top = ht ? ht[1] - 11 : 0, dy = Math.round(h[1] + top - (tp[1] - (D.footLift || 0) + oy));
       const V = sh[3], vdy = (V === 'tip' || V === 'smear') ? -1 : 0, nb = sh[1] + 2 + vdy - lc[0];
-      const dyc = Math.max(Math.min(-1, 3 - nb), Math.min(Math.max(3, 9 - nb), dy)); if (dyc !== dy) return false;
+      const dyc = Math.max(Math.min(-1, 3 - nb), Math.min((V ? Math.max(3, 9 - nb) : Math.max(Math.min(-1, 3 - nb), 9 - nb)), dy)); if (dyc !== dy) return false;
       const n_ = nb + dy, c0 = lc[1] + (lc[2].length - 1) / 2 + 0.5, a0 = sh[0] + (sh[2] ? 8.5 : 4.5) + 0.5, ex = V ? c0 : c0 + (lc[3] || 0) * n_;
       if (Math.abs(a0 + dx - ex) > (V ? Math.max(1, n_ - 1) + Math.max(0, (lc[2].length - 6) / 2) : 2)) return false;   // 발목이 정강이 방향에서 꺾이는 자리로는 안 간다 (12-28)
     }
@@ -107,6 +114,7 @@
     let best = null, bd = 1e9;
     for (const q of wall) {
       if (oldH && hyp(q[0] - oldH[0], q[1] - oldH[1]) < 1) continue;
+      if (!FIXED && GENONLY && q.x && FAR(nh[0] - q[0], nh[1] - q[1]) < 1 && (hyp(nh[0] - q[0], nh[1] - q[1]) > SNAP[m] || !vOk(m, nh[1] - q[1], q))) continue;   // 12-28: 덤 홀드는 길잡이 길을 막지 않는다 (비켜 준다)
       if (avoid && avoid.some(a => a && hyp(q[0] - a[0], q[1] - a[1]) < 1)) { if (!FIXED && FAR(nh[0] - q[0], nh[1] - q[1]) < 1) return null; continue }   // 방금 떠난 홀드로 되돌아가지 않는다
       if (FIXED) { const ax = Math.abs(nh[0] - q[0]), ay = Math.abs(nh[1] - q[1]), d = ax + 3 * ay; if (ax <= SNAPF[m] && vOk(m, nh[1] - q[1], q) && d < bd) { bd = d; best = q } continue }   // 위아래는 딱 맞게 (뜨거나 파고들지 않게)
       if (FAR(nh[0] - q[0], nh[1] - q[1]) < 1) { const d = hyp(nh[0] - q[0], nh[1] - q[1]); if (d < bd) { bd = d; best = q } }
@@ -118,13 +126,14 @@
   }
   // 한 번에 손이나 발 하나만 움직인다. 나머지 셋은 지금 잡은 홀드에 그대로 닿아 있어야 한다(손 5px, 발 8px).
   // (예전엔 '두 발 다시 딛기'가 있어서 발 하나를 눌렀는데 두 발이 같이 옮겨 갔다. 이제 없다)
+  const NUDGE = []; for (let r = 1; r <= 5; r++) for (const ax of [0, -1, 1, -2, 2, -3, 3]) for (const ay of [r, -r]) if (Math.abs(ax) <= r) NUDGE.push([ax, ay]);
   const DOWN = [6, 12, 6, 12];         // 옮기는 손발이 아래로 내려가도 되는 한도
-  function steps(st, wall0) {
+  function steps(st, wall0, stopFn) {
     const out = [], k = st.pose, holds = st.holds;
     const cx = st.off[0] + 100, cy = st.off[1] + 100;
-    const wall = wall0.length > 60 ? wall0.filter(q => Math.abs(q[0] - cx) < 220 && Math.abs(q[1] - cy) < 220) : wall0;
+    const wall = wall0.length > 16 ? wall0.filter(q => Math.abs(q[0] - cx) < 190 && Math.abs(q[1] - cy) < 200) : wall0;   // 손발이 닿는 곳(몸에서 150px 안) + 홀드 간격만 본다 (12-28 빠르게)
     const past = FREE ? (st.past || []).slice(-1) : (st.past || []);
-    for (const kb of (GENONLY ? KEYS_GEN : KEYS)) {
+    for (const kb of (GENONLY === 2 ? KEYS_NC : GENONLY ? KEYS_GEN : KEYS)) {
       if (!runOk(st.hist, kb)) continue;
       const tb = P[kb].tips;
       for (let m = 0; m < 4; m++) {
@@ -143,18 +152,28 @@
             if (hyp((tb[j][0] - tb[i][0]) - (holds[j][0] - holds[i][0]), (tb[j][1] - tb[i][1]) - (holds[j][1] - holds[i][1])) > TOL[i] + TOL[j]) { far = true; break }
           }
           if (far) continue; }
-        const old = holds[m];
+        const old = holds[m]; let tries = 0;
         for (const [e, ox, oy] of fits(tb, holds, held)) {   // 가장 잘 맞는 몸 위치부터, 새 홀드를 놓을 수 있는 첫 위치
           let nh = [tb[m][0] + ox, tb[m][1] + oy];
           if (old) {
             const dx = nh[0] - old[0], dy = nh[1] - old[1];
             if (hyp(dx, dy) < 10 || dy > (FREE ? 30 : DOWN[m]) || FAR(dx, dy) < 1) continue;
           }
-          nh = placeNew(nh, m, old, wall, past.map(h => h[m])); if (!nh) continue;
+          const nh0 = nh, pm = past.map(h => h[m]); nh = placeNew(nh0, m, old, wall, pm);
           const h2 = holds.slice(); h2[m] = nh; if (rel >= 0) h2[rel] = null;
           // 12-28: 무릎 밑에 숨긴 발(L·R 자세, 발목 잇기 없음)은 신발을 옆으로 4칸까지만 옮길 수 있다. 그보다 먼 홀드면 신발이 홀드에서 비켜나 떠 보인다
-          if (!(typeof process !== "undefined" && process.env && process.env.NOFDO) && !footDrawOk(kb, h2, ox, oy)) continue;
+          if (!nh || (!NOFDO && !footDrawOk(kb, h2, ox, oy))) {
+            // 12-28: 새로 까는 발 홀드는, 신발 밑창이 홀드 윗면에 붙고 다른 홀드에 겹치지 않는 자리로 조금(위아래 5칸, 옆 3칸 안, 가장 잘 맞는 몸 위치 두 곳에서만) 옮겨 깐다 (그림이 생길 수 있는 범위 안에서 생성)
+            let okH = null;
+            if (!FIXED && tries++ < 2 && (m === 1 || m === 3) && (NOFDO || footDrawOk(kb, h2, ox, oy, 4 - m))) {   // 안 옮기는 발이 안 맞으면 옮겨 봐야 소용없다
+              for (const [ax, ay] of NUDGE) { const c0 = [nh0[0] + ax, nh0[1] + ay]; h2[m] = c0; if (!NOFDO && !footDrawOk(kb, h2, ox, oy, m)) continue;
+                const c = placeNew(c0, m, old, wall, pm); if (!c) continue; if (hyp(c[0] - c0[0], c[1] - c0[1]) >= 1) { h2[m] = c; if (!NOFDO && !footDrawOk(kb, h2, ox, oy, m)) continue } okH = c; break }
+            }
+            if (!okH) continue;
+            h2[m] = okH;
+          }
           out.push({ pose: kb, off: [ox, oy], holds: h2, moved: [m], err: e });
+          if (stopFn && stopFn(out[out.length - 1])) return out;
           break;
         }
       }
@@ -210,7 +229,7 @@
   }
   // 기본 자세로 돌아올 길이 depth번 안에 있는지 (있어야 계속 오를 수 있다)
   function canReachBase(st, wall, depth, budget) {
-    if (isBase(st.pose) && depth < 6 && steps(st, wall).length) return true;
+    if (isBase(st.pose) && depth < 6 && steps(st, wall).length) return true;   // 12-28: 기본 자세로 돌아와도 발을 올릴 수 있어야 (손만 옆으로 바꾸는 막다른 자리 제외)
     if (depth <= 0 || budget.n-- <= 0) return false;
     const ss = steps(st, wall).sort((a, b) => (isBase(b.pose) - isBase(a.pose)) || (a.off[1] - b.off[1]));
     for (const s of ss.slice(0, 6)) if (canReachBase(advance(st, s), wallWith(wall, s), depth - 1, budget)) return true;
@@ -304,7 +323,11 @@
       const varied = label(s.pose) !== label(st.pose) ? 1 : 0;
       const rare = /^(stem|leg\d)$/.test(label(s.pose)) ? 1 : 0;   // 스테밍·한 발 서기는 나올 수 있을 때 앞에 둔다
       const hy = isMid(s.pose) && isMid(st.pose) ? 1 : 0;           // 사이 자세에서 사이 자세로 옆걸음만 하지 않게
-      scored.push({ s, score: rise * W.rise + fresh * W.fresh + varied * W.varied + rare * W.rare - hy * W.hy + effort(s.pose) * W.effort - s.err * 3 + rnd() * 4 });
+      // 12-28 (사용자 '둘 다'): 길을 만들 때 발은 이미 깔린 홀드(아까 손으로 잡았던 홀드)를 딛는 수를 앞에 둔다. 손 홀드가 나중에 발 홀드로도 쓰이게
+      const reuse = s.moved.some(m => (m === 1 || m === 3) && wall.some(q => hyp(q[0] - s.holds[m][0], q[1] - s.holds[m][1]) < 1)) ? 1 : 0;
+      // 12-28: 손만 끝까지 올리고 발이 한참 아래 남으면(몸이 다 펴지면) 다음에 발을 올릴 자세가 없어 길잡이가 멈춘다. 많이 펴지는 수는 뒤로
+      const H = s.holds, lowF = Math.max(H[1] ? H[1][1] : -1e9, H[3] ? H[3][1] : -1e9), hiH = Math.min(H[0] ? H[0][1] : 1e9, H[2] ? H[2][1] : 1e9), stretch = lowF - hiH;
+      scored.push({ s, score: rise * W.rise + fresh * W.fresh + varied * W.varied + rare * W.rare - hy * W.hy + effort(s.pose) * W.effort - s.err * 3 + reuse * (W.reuse || 0) - Math.max(0, stretch - (W.st0 || 150)) * (W.stretch || 0) + rnd() * 4 });
     }
     // 손이 위로 올라갈 길이 1~2수 안에 있는 쪽을 앞에 둔다 (발만 옆으로 옮겨 다니다 안 오르는 것을 막는다)
     scored.sort((a, b) => b.score - a.score);
@@ -323,11 +346,11 @@
       if (nh.some(h => picked.some(p => newHolds(p).some(q => hyp(q[0] - h[0], q[1] - h[1]) > 1 && FAR(q[0] - h[0], q[1] - h[1]) < 1)))) continue;
       if (picked.some(p => { const a = newHolds(p), b = newHolds(c.s); return a.length === b.length && a.every((q, j) => hyp(q[0] - b[j][0], q[1] - b[j][1]) < 1) })) continue;
       const w2 = wallWith(w, c.s);
-      if (!canReachBase(advance(st, c.s), w2, GENONLY ? 5 : 7, { n: GENONLY ? 120 : 400 })) continue;
+      if (!canReachBase(advance(st, c.s), w2, GENONLY ? CRB[0] : 7, { n: GENONLY ? CRB[1] : 400 })) continue;
       picked.push(c.s); w = w2; if (picked.length >= n) break;
     }
     // 보인 홀드가 모두 벽에 남은 상태에서 다시 확인
-    return picked.filter(s => canReachBase(advance(st, s), w, GENONLY ? 5 : 7, { n: GENONLY ? 120 : 400 }));
+    return picked.filter(s => canReachBase(advance(st, s), w, GENONLY ? CRB[0] : 7, { n: GENONLY ? CRB[1] : 400 }));
   }
   // ── 벽에 홀드를 미리 깔기 ──
   // 길잡이 몇 명이 시작 자리부터 실제 규칙대로 올라가며 홀드를 깔고(그래서 늘 오를 길이 있다),
@@ -336,19 +359,23 @@
     const F = { extra: (typeof process !== 'undefined' && process.env && process.env.EXTRA) ? +process.env.EXTRA : 3, holds: wall0.map(h => h.slice()), walkers: [{ st: st0 }, { st: st0 }, { st: st0 }], top: 0, filledTo: 200, rnd };
     return F;
   }
+  const deadKey = H => [1, 3].map(i => H[i] ? Math.round(H[i][0] / 3) + ',' + Math.round(H[i][1] / 3) : '-').join('|');
   function walkOnce(F, w) {   // 길잡이 한 수: 지금 게임 규칙 그대로(새 홀드를 만들며) 한 수 오른다. 막히면 몇 수 되돌아가 다른 길로
-    const prev = FIXED; FIXED = false; GENONLY = !(w.fails > 10);   // 오래 막히면 모든 자세로
+    const prev = FIXED; FIXED = false; GENONLY = w.fails > 10 ? 2 : 1;   // 오래 막히면 원래 자세 모두로 (12-28: 새 다리 조합 자세는 길잡이가 쓰지 않는다. 조합 자세에서 길잡이 셋이 같이 막혔다)
     let ch = choices(w.st, F.holds, 3, F.rnd);
     if (!ch.length && w.fails > 10) { const wf = FREE; FREE = true; ch = steps(w.st, F.holds).sort((a, b) => a.off[1] - b.off[1]).slice(0, 3); FREE = wf }   // 그래도 없으면 옆·아래로라도 한 수
     FIXED = prev; GENONLY = false;
+    // 12-28: 길잡이가 오래 막혔던 두 발 자리(막다른 자리)로는 다시 들어가지 않는다. 손은 끝까지 뻗고 한 발은 접고 한 발은 아래 남은 자리에서 셋이 같이 멈췄다
+
     w.trail = w.trail || [];
     if (!ch.length) {
       w.fails = (w.fails || 0) + 1;
+      if (false && w.fails === 8) { (F.dead = F.dead || new Set()).add(deadKey(w.st.holds)); const k0 = deadKey(w.st.holds); while (w.trail.length && deadKey(w.st.holds) === k0) { const t = w.trail.pop(); for (const h of t.added) { const j = F.holds.findIndex(q => hyp(q[0] - h[0], q[1] - h[1]) < 1); if (j >= 0) F.holds.splice(j, 1) } w.st = t.st } w.fails = 0; w.random = 3; return }
       if (w.fails > 6) {   // 오래 막히면 가장 높이 오른 길잡이 자리에서 다시 (같은 자리 맴돌기 방지)
         const lead = F.walkers.filter(x => x !== w).sort((a, b) => a.st.off[1] - b.st.off[1])[0];
-        if (lead && lead.st.off[1] < w.st.off[1]) { w.st = lead.st; w.trail = []; w.fails = 0; return }
+        if (lead && lead.st.off[1] < w.st.off[1] && (lead.fails || 0) <= 6) { w.st = lead.st; w.trail = (lead.trail || []).slice(); w.fails = 0; return }   // 12-28: 앞선 길잡이의 지나온 길도 같이 (빈 길로 오면 막힌 자리에서 되돌아갈 수 없어 셋이 같이 멈췄다)
       }
-      const back = Math.min(w.trail.length, 2 + Math.floor(F.rnd() * 4));
+      const back = Math.min(w.trail.length, (w.fails > 12 ? 6 : 2) + Math.floor(F.rnd() * (w.fails > 12 ? 8 : 4)));   // 오래 막히면 더 많이 되돌아간다
       for (let i = 0; i < back; i++) {
         const t = w.trail.pop();
         for (const h of t.added) { const j = F.holds.findIndex(q => hyp(q[0] - h[0], q[1] - h[1]) < 1); if (j >= 0) F.holds.splice(j, 1) }
@@ -360,6 +387,8 @@
     const s = greedy ? ch.slice().sort((a, b) => a.off[1] - b.off[1])[0] : ch[Math.floor(F.rnd() * ch.length)];
     const added = [];
     for (const c of ch) for (const m of c.moved) { const h = c.holds[m]; if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { F.holds.push(h); added.push(h) } }
+    // 12-28: 새로 깐 길 홀드와 겹치는 덤 홀드는 치운다 (사람이 지금 잡고 있는 홀드는 그대로). 덤 홀드에 길이 막혀 길잡이가 5m쯤에서 멈췄다
+    for (const h of added) for (let j = F.holds.length - 1; j >= 0; j--) { const q = F.holds[j]; if (q.x && q !== h && FAR(h[0] - q[0], h[1] - q[1]) < 1 && !(F.keep || []).some(k => k && hyp(k[0] - q[0], k[1] - q[1]) < 1)) F.holds.splice(j, 1) }
     // 이 자리에서 손발 하나로 닿는 다른 자리도 홀드로 (모든 자세로, 몇 개만): 사람이 고를 수 있는 홀드가 늘어난다
     if (F.extra) {
       const was = FREE; FREE = true; FIXED = false;
@@ -402,10 +431,10 @@
     }
     if (F.pending && F.pending.length) {   // 모든 길잡이 몸보다 아래로 내려간 자리만 깐다
       const low = Math.max(...F.walkers.map(w => w.st.off[1])) + 230, keep = [];
-      for (const h of F.pending) { if (h[1] > low) { if (F.holds.every(q => FAR(h[0] - q[0], h[1] - q[1]) >= 1 || hyp(h[0] - q[0], h[1] - q[1]) < 1)) { if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) F.holds.push(h) } } else keep.push(h) }
+      for (const h of F.pending) { if (h[1] > low) { if (F.holds.every(q => FAR(h[0] - q[0], h[1] - q[1]) >= 1 || hyp(h[0] - q[0], h[1] - q[1]) < 1)) { if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { h.x = 1; F.holds.push(h) } } } else keep.push(h) }
       F.pending = keep;
     }
-    pruneField(F, before);
+    // pruneField(F, before);   12-28: 길잡이가 이미 그림이 닿는 자리에만 깔아 지울 게 거의 없고(15개 중 0.4개) 느려서 끔
     return n;
   }
   function start() {
@@ -413,6 +442,6 @@
     const st = { pose: k, off: [0, 0], holds: t.map(p => [p[0], p[1]]), hist: [k] };
     return { st, wall: st.holds.map(h => h.slice()) };
   }
-  const api = { planTo, rescue, reachable, makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
+  const api = { soleOk, footDrawOk, planTo, rescue, reachable, makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
   if (typeof module !== 'undefined') module.exports = api; else root.CLIMB = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

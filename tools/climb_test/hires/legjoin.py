@@ -2,7 +2,7 @@
 모든 발: 자세 그림의 종아리를 발목 위 살색 줄(cut)에서 끊고, 그 아래 다리·자투리를 지운다.
 끊은 줄의 색 순서를 legcut 에 적어 두면, 화면에서 신발이 홀드에 맞춰 놓인 자리까지 그 색으로 폭을 줄여 이어 그린다.
 확정된 발 3가지(높이 올린 다리 tip, 옆으로 벌린 다리 smear, 안쪽으로 돌린 다리 out)는 shoes[m] 끝에 모양 이름."""
-import json, base64, io, sys
+import json, base64, io, sys, os
 import numpy as np
 from PIL import Image
 SRC = sys.argv[1]
@@ -189,5 +189,5 @@ for nm, key in (('SHOE', 'SHOE'), ('SHOE_TIP', 'TIP'), ('SHOE_SMEAR', 'SMEAR')):
     last = rows_[-1]; d['shoeSole'][key] = {'h': len(rows_), 'w': len(rows_[0]), 'cols': [i for i, ch in enumerate(last) if ch != '.']}
 print('sole', d['shoeSole'])
 js = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
-open('/home/claude/hires/data.js', 'w').write('const CLIMB_DATA=' + js + ';\n')
-open('/home/claude/hires/data_node.js', 'w').write('module.exports=' + js + '\n')
+open(os.environ.get('OUTDIR', '/home/claude/hires') + '/data.js', 'w').write('const CLIMB_DATA=' + js + ';\n')
+open(os.environ.get('OUTDIR', '/home/claude/hires') + '/data_node.js', 'w').write('module.exports=' + js + '\n')

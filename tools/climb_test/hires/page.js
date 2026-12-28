@@ -32,13 +32,18 @@
   function refresh() {
     busy = true;
     setTimeout(() => {
-      if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 900) C.extendField(F, S.st.off[1] - 1300, 150, 120);
+      F.keep = S.st.holds; if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 300) C.extendField(F, S.st.off[1] - 1300, 150, 120);   // 길이 바로 위에서 끊길 때만 누를 때 깐다 (평소엔 아래 쉬는 동안)
       S.wall = F.holds;
       S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
       if (!C.reachable(S.st, F.holds).length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
       busy = false; hud();
     }, 0);
   }
+  // 12-28: 쉬는 동안(움직이는 중이 아닐 때) 위쪽 길을 조금씩 이어 깐다. 누를 때마다 길을 깔면 폰에서 멈칫했다
+  setInterval(() => {
+    if (!F || !S || busy || planning || S.anim || (S.tween && S.tween.a < 1) || plan.length || document.hidden) return;
+    if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 900) { F.keep = S.st.holds; C.extendField(F, S.st.off[1] - 1300, 2, 30); S.wall = F.holds }
+  }, 120);
   function hud() {
     document.getElementById('h').textContent = (-S.st.off[1] / 30).toFixed(1) + 'm';
     document.getElementById('n').textContent = moves + '번';

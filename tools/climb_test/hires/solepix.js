@@ -29,5 +29,5 @@ global.CLIMB_DATA = require(dir + '/data_node.js'); const D = CLIMB_DATA, C = re
   }
   console.log(JSON.stringify(stat), bad.map(b => b.pose + ' m' + b.d.m + ' g' + b.g).join(' | '));
   if (bad.length) { const big = createCanvas(6 * 200, Math.ceil(bad.length / 6) * 200), b = big.getContext('2d'); b.imageSmoothingEnabled = false;
-    bad.forEach((v, i) => b.drawImage(v.cv, v.d.x - 30, v.d.y - 40, 100, 100, (i % 6) * 200, Math.floor(i / 6) * 200, 200, 200)); fs.writeFileSync(out, big.toBuffer('image/png')) }
+    bad.forEach((v, i) => b.drawImage(v.cv, v.d.x - 30, v.d.y - 40, 100, 100, (i % 6) * 200, Math.floor(i / 6) * 200, 200, 200)); if (process.env.BIG) { const bb = createCanvas(400, 400), q = bb.getContext('2d'); q.imageSmoothingEnabled = false; q.drawImage(bad[0].cv, bad[0].d.x - 20, bad[0].d.y - 30, 100, 100, 0, 0, 400, 400); fs.writeFileSync(process.env.BIG, bb.toBuffer('image/png')) } fs.writeFileSync(out, big.toBuffer('image/png')) }
 })();
