@@ -56,7 +56,8 @@
     let dx = Math.round(h[0] - (tp[0] + ox)); dx = Math.max(-8, Math.min(8, dx)); if (!lc) dx = Math.max(-4, Math.min(4, dx));
     const xs = Math.round(ox) + sh[0] + dx + vdx, hx = Math.round(h[0]) - 15, hy = Math.round(h[1]) - 11; let top = 1e9, cover = 0;
     const tops = [];
-    for (const c0 of sole.cols) { const c = lf ? c0 : sole.w - 1 - c0, ix = xs + c - hx; if (ix >= 0 && ix < prof.length && prof[ix] != null) { cover++; tops.push(hy + prof[ix]); top = Math.min(top, hy + prof[ix]) } }
+    for (const c0 of sole.cols) { const c = lf ? c0 : sole.w - 1 - c0, ix = xs + c - hx; if (ix >= 0 && ix < prof.length && prof[ix] != null) { cover++; tops.push(hy + prof[ix]) } }
+    tops.sort((a, b) => a - b); const K = Math.min(tops.length, Math.min(4, Math.max(3, sole.cols.length - 1))); top = K ? tops[K - 1] : 1e9;   // draw.js와 같게: K칸이 받치는 높이
     // 밑창이 실제로 닿는 칸(가장 높은 윗면에서 1칸 안)이 4칸 이상 (발끝 신발은 3칸) (홀드 모서리에 발끝만 걸치지 않게)
     if (tops.filter(y => y <= top + 1).length < (typeof process !== "undefined" && process.env && process.env.NEED ? +process.env.NEED : Math.min(4, Math.max(3, sole.cols.length - 1)))) return false;
     const dy = top - 1 - (Math.round(oy) + sh[1] + vdy + sole.h - 1);
@@ -152,7 +153,7 @@
           nh = placeNew(nh, m, old, wall, past.map(h => h[m])); if (!nh) continue;
           const h2 = holds.slice(); h2[m] = nh; if (rel >= 0) h2[rel] = null;
           // 12-28: 무릎 밑에 숨긴 발(L·R 자세, 발목 잇기 없음)은 신발을 옆으로 4칸까지만 옮길 수 있다. 그보다 먼 홀드면 신발이 홀드에서 비켜나 떠 보인다
-          if (!footDrawOk(kb, h2, ox, oy)) continue;
+          if (!(typeof process !== "undefined" && process.env && process.env.NOFDO) && !footDrawOk(kb, h2, ox, oy)) continue;
           out.push({ pose: kb, off: [ox, oy], holds: h2, moved: [m], err: e });
           break;
         }
@@ -369,7 +370,7 @@
     }
     w.trail.push({ st: w.st, added }); if (w.trail.length > 40) w.trail.shift();
     if (s.off[1] < (w.best === undefined ? 1e9 : w.best)) { w.best = s.off[1]; w.fails = 0 }
-    w.st = advance(w.st, s);
+    w.st = advance(w.st, s); (F.seen = F.seen || []).push(w.st); if (F.seen.length > 600) F.seen.shift();
   }
   function fill(F, y0, y1) {   // y0 > y1 (위로 갈수록 작다)
     const xs = F.holds.map(h => h[0]), x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 60;
@@ -378,8 +379,23 @@
       if (F.holds.every(q => FAR(p[0] - q[0], p[1] - q[1]) >= 1.1)) F.holds.push(p);
     }
   }
+  // 12-28 (사용자 '그림이 생길 수 있는 범위 안에서 생성해'): 새로 깐 홀드 가운데, 길잡이가 지나간 어느 자리에서도
+  // 지금 자세 그림으로 손발이 깨지지 않고 닿을 수 없는 홀드는 지운다 (닿는 것처럼 보이는데 못 가는 홀드를 만들지 않는다)
+  function pruneField(F, before) {
+    if (typeof process !== 'undefined' && process.env && process.env.NOPRUNE) return;
+    const prev = FIXED; FIXED = true; const ok = new Set();
+    const fresh = F.holds.filter(h => !before.has(h[0] + ',' + h[1])); if (!fresh.length) { FIXED = prev; return }
+    const ys = fresh.map(h => h[1]), y0 = Math.min(...ys) - 260, y1 = Math.max(...ys) + 260;
+    for (const st of (F.seen || [])) {
+      if (st.off[1] + 100 < y0 || st.off[1] + 100 > y1) continue;
+      for (const c of reachable(st, F.holds)) for (const m of c.moved) ok.add(Math.round(c.holds[m][0]) + ',' + Math.round(c.holds[m][1]));
+      for (const h of st.holds) if (h) ok.add(Math.round(h[0]) + ',' + Math.round(h[1]));
+    }
+    FIXED = prev;
+    F.holds = F.holds.filter(h => before.has(h[0] + ',' + h[1]) || ok.has(Math.round(h[0]) + ',' + Math.round(h[1])));
+  }
   function extendField(F, topY, maxMoves = 400, maxMs = 1e9) {   // topY: 이 높이(음수)까지 길잡이를 올린다 (maxMs 넘으면 다음에 이어서)
-    let n = 0; const t0 = Date.now();
+    let n = 0; const t0 = Date.now(); const before = new Set(F.holds.map(h => h[0] + ',' + h[1]));
     while (n < maxMoves && Date.now() - t0 < maxMs) {
       const lag = F.walkers.filter(w => w.st.off[1] > topY); if (!lag.length) break;
       for (const w of lag) { walkOnce(F, w); n++ }
@@ -389,6 +405,7 @@
       for (const h of F.pending) { if (h[1] > low) { if (F.holds.every(q => FAR(h[0] - q[0], h[1] - q[1]) >= 1 || hyp(h[0] - q[0], h[1] - q[1]) < 1)) { if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) F.holds.push(h) } } else keep.push(h) }
       F.pending = keep;
     }
+    pruneField(F, before);
     return n;
   }
   function start() {

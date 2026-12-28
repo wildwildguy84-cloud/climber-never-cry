@@ -51,11 +51,14 @@
     const tw2 = S.tween; let off = S.st.off;
     if (tw2 && tw2.a < 1) { const e = tw2.a * tw2.a * (3 - 2 * tw2.a); off = [tw2.from[0] + (tw2.to[0] - tw2.from[0]) * e, tw2.from[1] + (tw2.to[1] - tw2.from[1]) * e] }
     const sp = img.pose[S.st.pose];
-    ctx.drawImage(sp, sx(off[0]), sy(off[1]));
     // 신발: 그림에 굽지 않고, 딛은 홀드 윗면에 앞꿈치 밑창을 딱 맞춰 그린다(뜨지도 파고들지도 않게). 발목이 조금 떠 있으면 발목을 이어 그린다
     const CD = typeof CLIMB_DATA !== 'undefined' ? CLIMB_DATA : root.CLIMB_DATA; const P = CD && CD.poses[S.st.pose];
     const EO = root.CLIMB_EDITOFF ? root.CLIMB_EDITOFF(S.st.pose) : null;
-    if (P && P.shoes) for (const m of [1, 3]) {
+    // 12-28 ('엉덩이 짤린다'): 무릎을 몸 앞으로 접은 L·R 자세의 발(발목 잇기 없음)은 몸 그림 뒤에 그린다. 원본처럼 무릎 밑으로 보이는 만큼만 보이고 엉덩이를 덮지 않는다
+    // 벽에 붙은 발은 보는 쪽에서 몸 뒤에 있다: 신발·발목은 모두 몸 그림보다 먼저 그려, 높이 올린 발이 엉덩이·초크백을 덮지 않게 한다
+    const ORDER = (P && P.shoes) ? [...[1, 3].filter(m => P.shoes[m]), 'body'] : ['body'];
+    for (const m of ORDER) {
+      if (m === 'body') { ctx.drawImage(sp, sx(off[0]), sy(off[1])); continue }
       const sh = P.shoes[m], tp = P.tips[m]; if (!sh || !tp) continue;
       const h = S.st.holds[m]; let dx = 0, dy = 0; const eo = EO && EO[m];
       if (eo) { dx = Math.round(eo.dx); dy = Math.round(eo.dy) }   // 어드민에서 다리를 고쳤으면 고친 발목 자리에 그대로 그린다
@@ -83,8 +86,10 @@
       if (!eo && h && CD && CD.holdProf && CD.shoeSole) {
         const so = S.snapOff || S.st.off, prof = CD.holdProf[holdIndex(h, img.holds.length)], sole = CD.shoeSole[V === 'tip' ? 'TIP' : V === 'smear' ? 'SMEAR' : 'SHOE'];
         if (prof && sole) {
-          const xs = sx(so[0]) + sh[0] + dx + vdx, hx = sx(h[0]) - 15, hy = sy(h[1]) - 11; let top = 1e9, cover = 0;
-          for (const c0 of sole.cols) { const c = lf ? c0 : sole.w - 1 - c0, ix = xs + c - hx; if (ix >= 0 && ix < prof.length && prof[ix] != null) { cover++; top = Math.min(top, hy + prof[ix]) } }
+          const xs = sx(so[0]) + sh[0] + dx + vdx, hx = sx(h[0]) - 15, hy = sy(h[1]) - 11, tops = [];
+          for (const c0 of sole.cols) { const c = lf ? c0 : sole.w - 1 - c0, ix = xs + c - hx; if (ix >= 0 && ix < prof.length && prof[ix] != null) tops.push(hy + prof[ix]) }
+          // 홀드 꼭대기의 좁은 돌기(1~2칸)에 얹혀 뜨지 않게: 밑창 아래 K칸 이상이 받치는 높이에 놓는다 (K: 보통 신발 4, 발끝 신발 3)
+          tops.sort((a, b) => a - b); const K = Math.min(tops.length, Math.min(4, Math.max(3, sole.cols.length - 1))), top = K ? tops[K - 1] : 1e9, cover = tops.length;
           if (cover >= 2) {
             dy = top - 1 - (sy(so[1]) + sh[1] + vdy + sole.h - 1);
             if (!lc) dy = Math.max(-1, Math.min(3, dy));

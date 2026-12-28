@@ -25,7 +25,7 @@ global.CLIMB_DATA = require(dir + '/data_node.js'); const D = CLIMB_DATA, C = re
       let g = 99; for (let dy = -6; dy <= 12; dy++) { const y = by + 1 + dy; if (y < 0 || y >= H) continue; let any = false; for (let x = d.x + 2; x < d.x + d.sw - 2; x++) if (A[(y * W + x) * 4 + 3] > 0) { any = true; break } if (any) { g = dy; break } }
       let cont = 0; for (let x = d.x; x < d.x + d.sw; x++) { if (x < 0 || x >= W) continue; if (Pp[(by * W + x) * 4 + 3] > 0 && (A[((by + 1) * W + x) * 4 + 3] > 0 || A[((by + 2) * W + x) * 4 + 3] > 0)) cont++ }
       cont = Math.floor(cont / 2); stat.cont = stat.cont || {}; stat.cont[Math.min(cont, 8)] = (stat.cont[Math.min(cont, 8)] || 0) + 1; if (cont < 3) g = 50 + cont;
-      stat.gap[g] = (stat.gap[g] || 0) + 1; if (g >= -2 && g <= 0) stat.ok++; else if (bad.length < 12) bad.push({ cv: (() => { const c2 = createCanvas(W, H), g2 = c2.getContext('2d'); g2.drawImage(ch, 0, 0); g2.drawImage(cp, 0, 0); return c2 })(), d, g, pose: st.pose }) }
+      stat.gap[g] = (stat.gap[g] || 0) + 1; if (g >= -4 && g <= 0) stat.ok++; else if (bad.length < 12) bad.push({ cv: (() => { const c2 = createCanvas(W, H), g2 = c2.getContext('2d'); g2.drawImage(ch, 0, 0); g2.drawImage(cp, 0, 0); return c2 })(), d, g, pose: st.pose }) }
   }
   console.log(JSON.stringify(stat), bad.map(b => b.pose + ' m' + b.d.m + ' g' + b.g).join(' | '));
   if (bad.length) { const big = createCanvas(6 * 200, Math.ceil(bad.length / 6) * 200), b = big.getContext('2d'); b.imageSmoothingEnabled = false;
