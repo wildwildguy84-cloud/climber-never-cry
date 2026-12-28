@@ -61,7 +61,8 @@
       if (eo) { dx = Math.round(eo.dx); dy = Math.round(eo.dy) }   // 어드민에서 다리를 고쳤으면 고친 발목 자리에 그대로 그린다
       else if (h) {   // 신발 밑창은 그려진 홀드의 윗면에 맞춘다
         const ht = img.holdTop && img.holdTop[holdIndex(h, img.holds.length)], top = ht ? ht[1] - 11 : 0;
-        dx = Math.round(h[0] - (tp[0] + off[0])); dy = Math.round(h[1] + top - (tp[1] - ((CD && CD.footLift) || 0) + off[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 }
+        const so = S.snapOff || S.st.off;   // 신발을 홀드에 맞출 때는 도착한 몸 자리 기준 (움직이는 중에도 발목이 늘어나지 않게, 12-28)
+        dx = Math.round(h[0] - (tp[0] + so[0])); dy = Math.round(h[1] + top - (tp[1] - ((CD && CD.footLift) || 0) + so[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 }
       }
       // 확정된 발 3가지 (12-27): 'tip' 높이 올린 다리=뒤꿈치 든 신발, 'smear' 옆으로 벌린 다리=뒤꿈치 낮춘 신발, 'out' 안쪽으로 돌린 다리=뒤집어 바깥 모서리. 발목 구멍과 밑창 맨 아래 줄은 기본 신발 자리 그대로
       const V = sh[3], SB = V === 'tip' ? SHOE_TIP : V === 'smear' ? SHOE_SMEAR : SHOE, lf = V === 'out' ? !sh[2] : sh[2];
@@ -69,6 +70,9 @@
       // 신발이 다리에서 떨어지지 않게 (12-27), 발목이 흐느적거리지 않게 (12-28): 옆으로는 4칸까지만 옮긴다. 신발을 홀드 안으로 밀어 넣지 않는다
       const lc = P.legcut && P.legcut[m];
       if (!eo) dx = Math.max(-4, Math.min(4, dx));
+      if (!eo && lc) {   // 12-28: 자세가 바뀌는 사이 프레임에서 신발이 정강이 위로 올라가거나(겹침) 발목이 길게 늘어나지 않게, 발목은 3~9줄 안에서만. 멈춘 자세는 홀드 고를 때 이미 이 안이라 밑창이 그대로 붙는다
+        const nb = sh[1] + 2 + vdy - lc[0]; dy = Math.max(Math.min(-1, 3 - nb), Math.min(Math.max(3, 9 - nb), dy));
+      }
       const X = sx(off[0]), Y = sy(off[1]);
       const rows = lf ? SB : SB.map(r => r.split('').reverse().join('')), x0 = X + sh[0] + dx + vdx, y0 = Y + sh[1] + dy + vdy;
       if (eo && eo.a) { shoeRot(ctx, rows, x0, y0, sh[2] ? 9 : 4, 1, eo.a); continue }
@@ -76,6 +80,7 @@
         const yc = lc[0], cols = lc[2], w0 = cols.length, c0 = lc[1] + (w0 - 1) / 2 + 0.5;
         const ac = sh[0] + dx + (sh[2] ? 8.5 : 4.5) + 0.5, ar = sh[1] + 1 + dy + vdy, n = ar + 1 - yc;
         const inner = cols.length > 2 ? cols.slice(1, -1) : cols, edge = '#9d4a42';
+        if (root.CLIMB_DBG) root.CLIMB_DBG.push({ m, n: ar + 1 - yc, dx, dy, held: !!h, pose: S.st.pose, x: x0 * Z, y: y0 * Z });
         for (let y = yc + 1; y <= ar + 1; y++) {
           const k = y - yc, tt = n <= 2 ? 1 : Math.min(1, k / (n - 2));
           const w = Math.max(6, Math.round(w0 + (6 - w0) * tt)), c = c0 + (ac - c0) * tt, l = Math.round(c - w / 2);

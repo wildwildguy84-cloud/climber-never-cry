@@ -36,7 +36,14 @@
   // 주먹은 손가락 줄이 윗면 위 2도트 ~ 아래 3도트.
   const TYLO = (typeof process !== 'undefined' && process.env && process.env.TYLO) ? JSON.parse(process.env.TYLO) : [-4, -2, -4, -2], TYHI = (typeof process !== 'undefined' && process.env && process.env.TYHI) ? JSON.parse(process.env.TYHI) : [6, 8, 6, 8];
   const TY = [3, 3, 3, 3];
-  const vOk = (i, d) => d >= TYLO[i] && d <= TYHI[i];
+  // 발: 신발 밑창이 그려진 홀드 윗면에 닿는 높이로 판단한다 (12-28: 화면에서 신발을 위아래로 크게 옮기면 발목이 늘어나거나 신발이 정강이를 덮어 깨져 보임)
+  const HN = D.holds ? D.holds.length : 0;
+  function hIdx(h) { const k = (Math.round(h[0]) * 73856093) ^ (Math.round(h[1]) * 19349663); return ((k % HN) + HN) % HN }
+  const FDY = (typeof process !== 'undefined' && process.env && process.env.FDY) ? JSON.parse(process.env.FDY) : [-1, 3];   // 화면에서 신발을 위아래로 옮기는 칸 허용
+  const vOk = (i, d, h) => {
+    if ((i === 1 || i === 3) && h && D.holdTop && HN) { const ht = D.holdTop[hIdx(h)], top = ht ? ht[1] - 11 : 0, dy = top + (D.footLift || 0) - d; return dy >= FDY[0] && dy <= FDY[1] }
+    return d >= TYLO[i] && d <= TYHI[i];
+  };
   function fits(tb, holds, held) {
     let mx = 0, my = 0;
     for (const i of held) { mx += holds[i][0] - tb[i][0]; my += holds[i][1] - tb[i][1] }
@@ -45,7 +52,7 @@
     for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) {
       const ox = bx + dx, oy = by + dy; let e = 0;
       // 옆으로는 홀드 윗면 위에서 조금 미끄러져도 되고, 위아래는 거의 딱 맞아야 한다 (손발이 뜨거나 파고들지 않게)
-      for (const i of held) { const vy = tb[i][1] + oy - holds[i][1]; e = vOk(i, vy) ? Math.max(e, Math.abs(tb[i][0] + ox - holds[i][0]) / TOL[i], Math.abs(vy - 1) / 9) : 2; if (e > 1) break }
+      for (const i of held) { const vy = tb[i][1] + oy - holds[i][1]; e = vOk(i, vy, holds[i]) ? Math.max(e, Math.abs(tb[i][0] + ox - holds[i][0]) / TOL[i], Math.abs(vy - 1) / 9) : 2; if (e > 1) break }
       if (e <= 1) out.push([e, ox, oy]);
     }
     return out.sort((a, b) => a[0] - b[0]);
@@ -66,12 +73,12 @@
     for (const q of wall) {
       if (oldH && hyp(q[0] - oldH[0], q[1] - oldH[1]) < 1) continue;
       if (avoid && avoid.some(a => a && hyp(q[0] - a[0], q[1] - a[1]) < 1)) { if (!FIXED && FAR(nh[0] - q[0], nh[1] - q[1]) < 1) return null; continue }   // 방금 떠난 홀드로 되돌아가지 않는다
-      if (FIXED) { const ax = Math.abs(nh[0] - q[0]), ay = Math.abs(nh[1] - q[1]), d = ax + 3 * ay; if (ax <= SNAPF[m] && vOk(m, nh[1] - q[1]) && d < bd) { bd = d; best = q } continue }   // 위아래는 딱 맞게 (뜨거나 파고들지 않게)
+      if (FIXED) { const ax = Math.abs(nh[0] - q[0]), ay = Math.abs(nh[1] - q[1]), d = ax + 3 * ay; if (ax <= SNAPF[m] && vOk(m, nh[1] - q[1], q) && d < bd) { bd = d; best = q } continue }   // 위아래는 딱 맞게 (뜨거나 파고들지 않게)
       if (FAR(nh[0] - q[0], nh[1] - q[1]) < 1) { const d = hyp(nh[0] - q[0], nh[1] - q[1]); if (d < bd) { bd = d; best = q } }
     }
     if (FIXED) return best ? [best[0], best[1]] : null;
     if (!best) return [nh[0], nh[1]];
-    if (bd > SNAP[m] || !vOk(m, nh[1] - best[1])) return null;
+    if (bd > SNAP[m] || !vOk(m, nh[1] - best[1], best)) return null;
     return [best[0], best[1]];
   }
   // 한 번에 손이나 발 하나만 움직인다. 나머지 셋은 지금 잡은 홀드에 그대로 닿아 있어야 한다(손 5px, 발 8px).
@@ -153,7 +160,7 @@
           if (!best || c < best.c) best = { c, e, pose: kb, off: [ox, oy] };
         }
       }
-      if (best) { out.push(best); used.add(best.pose) }
+      if (best) { best.free = ph.free; out.push(best); used.add(best.pose) }   // free: 이 프레임에서 공중에 있는 발 (홀드에 맞추지 않는다)
     }
     return out;
   }

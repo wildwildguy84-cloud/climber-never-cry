@@ -112,12 +112,12 @@
       let D = S;
       if (S.anim) {
         const i = Math.max(0, Math.floor((t - S.anim.t0) / BTW_MS));
-        if (i >= 0 && i < S.anim.frames.length) { const f = S.anim.frames[i]; D = Object.assign({}, S, { st: Object.assign({}, S.st, { pose: f.pose, off: f.off }), tween: null }) }
+        if (i >= 0 && i < S.anim.frames.length) { const f = S.anim.frames[i]; const hs = S.st.holds.slice(); if (f.free != null) hs[f.free] = null; D = Object.assign({}, S, { st: Object.assign({}, S.st, { pose: f.pose, off: f.off, holds: hs }), tween: null, snapOff: f.off }) }   // 사이 프레임: 공중에 뜬 발은 홀드에 맞추지 않는다 (12-28 다리 올릴 때 깨짐)
         else if (i >= S.anim.frames.length) S.anim = null;
       }
       if (D === S && S.settle && t >= S.settle) {
         const p = (t - S.settle) / SETTLE_MS;
-        if (p < 1) { const dy = Dr.ev(Math.round(4 * Math.sin(Math.PI * p))); if (dy) D = Object.assign({}, S, { st: Object.assign({}, S.st, { off: [S.st.off[0], S.st.off[1] + dy] }) }) }
+        if (p < 1) { const dy = Dr.ev(Math.round(4 * Math.sin(Math.PI * p))); if (dy) D = Object.assign({}, S, { st: Object.assign({}, S.st, { off: [S.st.off[0], S.st.off[1] + dy] }), snapOff: S.st.off }) }
         else S.settle = null;
       }
       Dr.draw(ctx, D, img, t); present();

@@ -38,7 +38,8 @@ def cut(a, sh, cutn=3, other=None):
         l, r = rows[y]; px = [a[y, x] for x in range(l, r + 1)]; return sum(1 for p in px if p[0] > 180) / len(px)
     cand = [y for y in range(bot - cutn, bot - cutn - 8, -1) if y in rows and rows[y][1] - rows[y][0] >= 3 and bright(y) >= 0.7]
     if not cand:   # 밝은 살색 줄이 없으면 더 위에서, 그래도 없으면 폭 4 이상인 가장 낮은 줄
-        cand = [y for y in range(bot - cutn - 8, bot - 22, -1) if y in rows and rows[y][1] - rows[y][0] >= 3 and bright(y) >= 0.5] or \
+        # 12-28: 신발에 가장 가까운 줄부터 찾는다 (위에서 끊으면 무릎 접은 자세(L)에서 발목이 10줄 넘게 늘어나 보였다)
+        cand = [y for y in range(bot - cutn, bot - 22, -1) if y in rows and rows[y][1] - rows[y][0] >= 3 and bright(y) >= 0.5] or \
                [y for y in range(bot - cutn, bot - 22, -1) if y in rows and rows[y][1] - rows[y][0] >= 3]
     if not cand: return None
     yc = cand[0]; l0, r0 = rows[yc]
@@ -62,7 +63,9 @@ def cut(a, sh, cutn=3, other=None):
                     for dx in (-1, 0, 1):
                         ny, nx = cy + dy, cx + dx
                         if y0b <= ny < y1b and x0b <= nx <= x1b and ny < a.shape[0] and (ny, nx) not in seen and a[ny, nx, 3]: seen.add((ny, nx)); q.append((ny, nx))
-            xs_ = [c[1] for c in comp]; thin = max(xs_) - min(xs_) <= 2 and len(comp) <= 40   # 가는 세로 줄(원본 다리 테두리 조각)
+            xs_ = [c[1] for c in comp]; per = {}
+            for cy, cx in comp: per[cy] = per.get(cy, 0) + 1
+            thin = (max(xs_) - min(xs_) <= 2 or max(per.values()) <= 2) and len(comp) <= 40   # 가는 줄(원본 다리 테두리 조각, 비스듬한 것도 12-28)
             if (len(comp) < 24 and not edge) or thin:
                 for cy, cx in comp: a[cy, cx, 3] = 0
     return [yc, l0, cols]
