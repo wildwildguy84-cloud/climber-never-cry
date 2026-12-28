@@ -75,8 +75,22 @@
       if (!eo && lc) {   // 12-28: 자세가 바뀌는 사이 프레임에서 신발이 정강이 위로 올라가거나(겹침) 발목이 길게 늘어나지 않게, 발목은 3~9줄 안에서만. 멈춘 자세는 홀드 고를 때 이미 이 안이라 밑창이 그대로 붙는다
         const nb = sh[1] + 2 + vdy - lc[0]; dy = Math.max(Math.min(-1, 3 - nb), Math.min(Math.max(3, 9 - nb), dy));
         // 발목이 짧을 때 신발을 옆으로 많이 옮기면 정강이 끝과 모서리만 닿아 떨어져 보인다: 줄 수만큼만 옆으로 (12-28)
-        const n_ = nb + dy, c0_ = lc[1] + (lc[2].length - 1) / 2 + 0.5, a0 = sh[0] + (sh[2] ? 8.5 : 4.5) + 0.5, lim = Math.max(1, n_ - 1) + Math.max(0, (lc[2].length - 6) / 2);
-        if (Math.abs(a0 + dx - c0_) > lim) dx = Math.round(Math.max(c0_ - lim, Math.min(c0_ + lim, a0 + dx)) - a0);
+        // 발목은 정강이가 내려오던 방향 그대로 곧게 (12-28 '발목 꺾였다고'): 신발 입구 가운데를 그 줄에서 2칸 안으로만
+        const n_ = nb + dy, c0_ = lc[1] + (lc[2].length - 1) / 2 + 0.5, a0 = sh[0] + (sh[2] ? 8.5 : 4.5) + 0.5, ex = V ? c0_ : c0_ + (lc[3] || 0) * n_, lim = V ? Math.max(1, n_ - 1) + Math.max(0, (lc[2].length - 6) / 2) : 2;   // 확정된 발 3가지(V)는 확정 때 모양 그대로
+        if (Math.abs(a0 + dx - ex) > lim) dx = Math.round(Math.max(ex - lim, Math.min(ex + lim, a0 + dx)) - a0);
+      }
+      // 12-28 ('발이 떠 보여'): 위아래는 홀드 가운데 윗면이 아니라, 신발 밑창 바로 아래 칸들의 실제 홀드 윗면에 맞춘다 (둥근 홀드 모서리에 발끝만 걸쳐 떠 보이던 것)
+      if (!eo && h && CD && CD.holdProf && CD.shoeSole) {
+        const so = S.snapOff || S.st.off, prof = CD.holdProf[holdIndex(h, img.holds.length)], sole = CD.shoeSole[V === 'tip' ? 'TIP' : V === 'smear' ? 'SMEAR' : 'SHOE'];
+        if (prof && sole) {
+          const xs = sx(so[0]) + sh[0] + dx + vdx, hx = sx(h[0]) - 15, hy = sy(h[1]) - 11; let top = 1e9, cover = 0;
+          for (const c0 of sole.cols) { const c = lf ? c0 : sole.w - 1 - c0, ix = xs + c - hx; if (ix >= 0 && ix < prof.length && prof[ix] != null) { cover++; top = Math.min(top, hy + prof[ix]) } }
+          if (cover >= 2) {
+            dy = top - 1 - (sy(so[1]) + sh[1] + vdy + sole.h - 1);
+            if (!lc) dy = Math.max(-1, Math.min(3, dy));
+            else { const nb = sh[1] + 2 + vdy - lc[0]; dy = Math.max(Math.min(-1, 3 - nb), Math.min(Math.max(3, 9 - nb), dy)) }
+          }
+        }
       }
       const X = sx(off[0]), Y = sy(off[1]);
       const rows = lf ? SB : SB.map(r => r.split('').reverse().join('')), x0 = X + sh[0] + dx + vdx, y0 = Y + sh[1] + dy + vdy;

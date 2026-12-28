@@ -46,17 +46,35 @@
   };
   // 12-28 ('검수안했어?'): 멈춘 자세에서 딛은 발마다, 화면에서 신발을 홀드 위에 실제로 놓을 수 있는지 본다 (draw.js 신발 규칙과 같게).
   // 옆으로 4칸 넘게 옮겨야 하거나, 발목이 짧은데 옆으로 많이 옮겨야 하면 신발이 홀드에서 비켜나 떠 보이므로 그 자리로는 안 간다
+  // 12-28: 화면(draw.js)과 같은 방법으로 밑창 아래 실제 홀드 윗면에 맞춘 위아래 옮김이 발목이 버티는 범위 안이고, 밑창 아래에 홀드가 2칸 넘게 있어야 한다
+  function soleOk(Q, i, h, ox, oy) {
+    if (!D.holdProf || !D.shoeSole || !HN) return true;
+    const sh = Q.shoes[i], tp = Q.tips[i], V = sh[3], lf = V === 'out' ? !sh[2] : sh[2], sole = D.shoeSole[V === 'tip' ? 'TIP' : V === 'smear' ? 'SMEAR' : 'SHOE'], prof = D.holdProf[hIdx(h)];
+    if (!sole || !prof) return true;
+    const vdx = V === 'tip' ? (sh[2] ? -1 : 1) : V === 'out' ? (sh[2] ? 4 : -4) : 0, vdy = (V === 'tip' || V === 'smear') ? -1 : 0;
+    const lc = Q.legcut && Q.legcut[i];
+    let dx = Math.round(h[0] - (tp[0] + ox)); dx = Math.max(-8, Math.min(8, dx)); if (!lc) dx = Math.max(-4, Math.min(4, dx));
+    const xs = Math.round(ox) + sh[0] + dx + vdx, hx = Math.round(h[0]) - 15, hy = Math.round(h[1]) - 11; let top = 1e9, cover = 0;
+    const tops = [];
+    for (const c0 of sole.cols) { const c = lf ? c0 : sole.w - 1 - c0, ix = xs + c - hx; if (ix >= 0 && ix < prof.length && prof[ix] != null) { cover++; tops.push(hy + prof[ix]); top = Math.min(top, hy + prof[ix]) } }
+    // 밑창이 실제로 닿는 칸(가장 높은 윗면에서 1칸 안)이 4칸 이상 (발끝 신발은 3칸) (홀드 모서리에 발끝만 걸치지 않게)
+    if (tops.filter(y => y <= top + 1).length < (typeof process !== "undefined" && process.env && process.env.NEED ? +process.env.NEED : Math.min(4, Math.max(3, sole.cols.length - 1)))) return false;
+    const dy = top - 1 - (Math.round(oy) + sh[1] + vdy + sole.h - 1);
+    if (!lc) return dy >= -1 && dy <= 3;
+    const nb = sh[1] + 2 + vdy - lc[0]; return dy >= Math.min(-1, 3 - nb) && dy <= Math.max(3, 9 - nb);
+  }
   function footDrawOk(kb, h2, ox, oy) {
     const Q = P[kb], LC = Q.legcut, SH = Q.shoes; if (!SH) return true;
     for (const i of [1, 3]) {
       const h = h2[i], sh = SH[i], tp = Q.tips[i]; if (!h || !sh || !tp) continue;
+      if (!soleOk(Q, i, h, ox, oy)) return false;
       const dx = Math.round(h[0] - (tp[0] + ox)), lc = LC && LC[i]; if (Math.abs(dx) > (lc ? 8 : 4)) return false;
       if (!lc || !D.holdTop || !HN) continue;
       const ht = D.holdTop[hIdx(h)], top = ht ? ht[1] - 11 : 0, dy = Math.round(h[1] + top - (tp[1] - (D.footLift || 0) + oy));
       const V = sh[3], vdy = (V === 'tip' || V === 'smear') ? -1 : 0, nb = sh[1] + 2 + vdy - lc[0];
       const dyc = Math.max(Math.min(-1, 3 - nb), Math.min(Math.max(3, 9 - nb), dy)); if (dyc !== dy) return false;
-      const n_ = nb + dy, c0 = lc[1] + (lc[2].length - 1) / 2 + 0.5, a0 = sh[0] + (sh[2] ? 8.5 : 4.5) + 0.5, lim = Math.max(1, n_ - 1) + Math.max(0, (lc[2].length - 6) / 2);
-      if (!(typeof process !== "undefined" && process.env && process.env.NOSHEAR) && Math.abs(a0 + dx - c0) > lim) return false;
+      const n_ = nb + dy, c0 = lc[1] + (lc[2].length - 1) / 2 + 0.5, a0 = sh[0] + (sh[2] ? 8.5 : 4.5) + 0.5, ex = V ? c0 : c0 + (lc[3] || 0) * n_;
+      if (Math.abs(a0 + dx - ex) > (V ? Math.max(1, n_ - 1) + Math.max(0, (lc[2].length - 6) / 2) : 2)) return false;   // 발목이 정강이 방향에서 꺾이는 자리로는 안 간다 (12-28)
     }
     return true;
   }

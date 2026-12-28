@@ -8,11 +8,12 @@ global.CLIMB_DATA = require(dir + '/data_node.js'); const D = CLIMB_DATA, C = re
   const pose = {}; for (const k in D.img) pose[k] = await loadImage(D.img[k]); const wall0 = createCanvas(Dr.W, Dr.H);
   const imgP = { pose, holds: D.holds.map(() => blank), holdTop: D.holdTop, wall: wall0 }, imgH = { pose: new Proxy({}, { get: () => blank }), holds: holdsImg, holdTop: D.holdTop, wall: wall0 };
   const W = Dr.W, H = Dr.H;
-  let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 };
+  let seed = +(process.env.SEED || 11); const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 };
   const s = C.start(); C.setFixed(false); const F = C.makeField(s.st, s.wall, rnd); C.extendField(F, -500, 3000, 1500); C.setFixed(true);
   Dr.draw(createCanvas(W, H).getContext('2d'), { st: s.st, wall: F.holds, cand: [], cam: [0, 0] }, imgP, 100000); await new Promise(r => setTimeout(r, 300));
-  let st = s.st; const stat = { feet: 0, ok: 0, gap: {}, overlap: 0 }, bad = [];
-  for (let i = 0; i < N; i++) { const r = C.reachable(st, F.holds); if (!r.length) break; const c = r[Math.floor(rnd() * r.length)]; st = C.advance(st, c);
+  const SEEDMODE = process.env.STARTS; let st = s.st; const stat = { feet: 0, ok: 0, gap: {}, overlap: 0 }, bad = [];
+  const states = []; if (SEEDMODE) { const r1 = C.reachable(s.st, F.holds); for (const c of r1) { const st1 = C.advance(s.st, c); states.push(st1); for (const c2 of C.reachable(st1, F.holds)) states.push(C.advance(st1, c2)) } }
+  for (let i = 0; i < (SEEDMODE ? states.length : N); i++) { if (SEEDMODE) st = states[i]; else { const r = C.reachable(st, F.holds); if (!r.length) break; const c = r[Math.floor(rnd() * r.length)]; st = C.advance(st, c) }
     const cam = [st.off[0] + Dr.PEL[0], st.off[1] + Dr.PEL[1] - 40];
     global.CLIMB_DBG = []; const cp = createCanvas(W, H), gp = cp.getContext('2d'); Dr.draw(gp, { st, wall: F.holds, cand: [], cam }, imgP, 100000); const dbg = global.CLIMB_DBG; global.CLIMB_DBG = null;
     const st0 = Object.assign({}, st, { pose: '__none' }); const ch = createCanvas(W, H), gh = ch.getContext('2d'); Dr.draw(gh, { st: st0, wall: st.holds.filter(Boolean), cand: [], cam }, imgH, 100000);
@@ -22,6 +23,8 @@ global.CLIMB_DATA = require(dir + '/data_node.js'); const D = CLIMB_DATA, C = re
       let by = -1; for (let y = Math.min(H - 1, d.y + d.shh + 4); y >= d.y; y--) { let any = false; for (let x = d.x; x < d.x + d.sw; x++) if (x >= 0 && x < W && Pp[(y * W + x) * 4 + 3] > 0) { any = true; break } if (any) { by = y; break } }
       if (by < 0) continue;
       let g = 99; for (let dy = -6; dy <= 12; dy++) { const y = by + 1 + dy; if (y < 0 || y >= H) continue; let any = false; for (let x = d.x + 2; x < d.x + d.sw - 2; x++) if (A[(y * W + x) * 4 + 3] > 0) { any = true; break } if (any) { g = dy; break } }
+      let cont = 0; for (let x = d.x; x < d.x + d.sw; x++) { if (x < 0 || x >= W) continue; if (Pp[(by * W + x) * 4 + 3] > 0 && (A[((by + 1) * W + x) * 4 + 3] > 0 || A[((by + 2) * W + x) * 4 + 3] > 0)) cont++ }
+      cont = Math.floor(cont / 2); stat.cont = stat.cont || {}; stat.cont[Math.min(cont, 8)] = (stat.cont[Math.min(cont, 8)] || 0) + 1; if (cont < 3) g = 50 + cont;
       stat.gap[g] = (stat.gap[g] || 0) + 1; if (g >= -2 && g <= 0) stat.ok++; else if (bad.length < 12) bad.push({ cv: (() => { const c2 = createCanvas(W, H), g2 = c2.getContext('2d'); g2.drawImage(ch, 0, 0); g2.drawImage(cp, 0, 0); return c2 })(), d, g, pose: st.pose }) }
   }
   console.log(JSON.stringify(stat), bad.map(b => b.pose + ' m' + b.d.m + ' g' + b.g).join(' | '));

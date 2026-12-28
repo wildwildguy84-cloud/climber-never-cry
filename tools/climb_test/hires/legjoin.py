@@ -87,7 +87,12 @@ def cut(a, sh, cutn=3, other=None):
             legonly = all(tuple(int(v) for v in a[cy, cx, :3]) in (LEGC | DARK) and not prot[cy, cx] for cy, cx in comp)
             if legonly and ((len(comp) < 24 and not edge) or thin):
                 for cy, cx in comp: a[cy, cx, 3] = 0
-    return [yc, l0, cols]
+    # 12-28 ('발목 꺾였다고'): 정강이가 내려오는 방향(끊은 줄 위 6줄 가운데 → 끊은 줄 가운데, 줄마다 옆으로 몇 칸)을 적어 두면,
+    # 화면에서 발목을 그 방향 그대로 이어 그리고, 신발도 그 줄 위에만 놓는다
+    up = next((yc - k for k in (6, 5, 4, 7, 8, 3) if (yc - k) in rows and rows[yc - k][1] - rows[yc - k][0] >= 3), None)
+    c_dn = (l0 + r0) / 2; slope = 0.0
+    if up is not None: slope = round((c_dn - (rows[up][0] + rows[up][1]) / 2) / (yc - up), 3)
+    return [yc, l0, cols, slope]
 stat = {'cut': 0, 'nocut': 0, 'tip': 0, 'smear': 0, 'out': 0}
 for k, p in d['poses'].items():
     lab = p.get('label'); kind = {'leg1h': 'tip', 'stem': 'smear', 'leg2h': 'out'}.get(lab)
@@ -169,6 +174,20 @@ for k, p in d['poses'].items():
     if p.get('broken'): stat['broken'] = stat.get('broken', 0) + 1
     p['legcut'] = lc; d['img'][k] = uri(a)
 print(stat)
+# 12-28 ('발이 떠 보여'): 홀드 그림마다 칸별 윗면(맨 위 칠한 줄), 신발 그림 3가지의 밑창(맨 아래 줄의 칠한 칸).
+# 화면과 닿는 자리 고르기가 같은 값으로, 밑창 바로 아래가 그 홀드의 실제 윗면이 되게 맞춘다
+d['holdProf'] = []
+for u in d['holds']:
+    hm = dec(u)[:, :, 3] > 0; prof = []
+    for x in range(hm.shape[1]):
+        ys = np.nonzero(hm[:, x])[0]; prof.append(int(ys[0]) if len(ys) else None)
+    d['holdProf'].append(prof)
+import re
+dsrc = open('/home/claude/hires/draw.js').read(); d['shoeSole'] = {}
+for nm, key in (('SHOE', 'SHOE'), ('SHOE_TIP', 'TIP'), ('SHOE_SMEAR', 'SMEAR')):
+    rows_ = json.loads(re.search(r'const ' + nm + r' = (\[[^\]]*\])', dsrc).group(1))
+    last = rows_[-1]; d['shoeSole'][key] = {'h': len(rows_), 'w': len(rows_[0]), 'cols': [i for i, ch in enumerate(last) if ch != '.']}
+print('sole', d['shoeSole'])
 js = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
 open('/home/claude/hires/data.js', 'w').write('const CLIMB_DATA=' + js + ';\n')
 open('/home/claude/hires/data_node.js', 'w').write('module.exports=' + js + '\n')
