@@ -18,7 +18,7 @@ const NC = require('/home/claude/headless/node_modules/@napi-rs/canvas');
         const hi = holdIndex(h, D.holds.length), ht = D.holdTop && D.holdTop[hi], top = ht ? ht[1] - 11 : 0;
         let dx = Math.round(h[0] - (tp[0] + st.off[0])), dy = Math.round(h[1] + top - (tp[1] - (D.footLift || 0) + st.off[1])); if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { dx = 0; dy = 0 }
         const V = sh[3], vdy = (V === 'tip' || V === 'smear') ? -1 : 0, rowsN = (V === 'tip' || V === 'smear') ? 12 : 11;
-        const lc = P.legcut && P.legcut[m]; if (process.env.NEW) { dx = Math.max(-6, Math.min(6, dx)); if (lc) dy = Math.max(dy, lc[0] + 1 - (sh[1] + 1) - vdy) }
+        const lc = P.legcut && P.legcut[m]; if (process.env.NEW) { dx = Math.max(-4, Math.min(4, dx)) }
         const soleBot = Math.round(st.off[1]) + sh[1] + dy + vdy + rowsN - 1;
         const holdTop = Math.round(h[1]) - 15 + 4 + tops[hi];
         const g = holdTop - soleBot - 1; gap[g] = (gap[g] || 0) + 1; n++; if (g >= -1 && g <= 0) ok++;
