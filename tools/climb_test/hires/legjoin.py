@@ -1,3 +1,4 @@
+import sys
 """발목 잇기 (12-27, 폰 화면에서 신발이 다리와 떨어져 보이던 것 고침).
 모든 발: 자세 그림의 종아리를 발목 위 살색 줄(cut)에서 끊고, 그 아래 다리·자투리를 지운다.
 끊은 줄의 색 순서를 legcut 에 적어 두면, 화면에서 신발이 홀드에 맞춰 놓인 자리까지 그 색으로 폭을 줄여 이어 그린다.
@@ -188,6 +189,13 @@ for nm, key in (('SHOE', 'SHOE'), ('SHOE_TIP', 'TIP'), ('SHOE_SMEAR', 'SMEAR')):
     rows_ = json.loads(re.search(r'const ' + nm + r' = (\[[^\]]*\])', dsrc).group(1))
     last = rows_[-1]; d['shoeSole'][key] = {'h': len(rows_), 'w': len(rows_[0]), 'cols': [i for i, ch in enumerate(last) if ch != '.']}
 print('sole', d['shoeSole'])
+# 12-29 (사용자 '머리가 가일이다..'): 다리 든 자세들(원본 그림) 머리 위 각진 덩어리를 지우고 기본 자세 머리 윗부분으로 둥글게 (hairfix.py, 머리만)
+sys.path.insert(0, '/home/claude/hires'); from hairfix import Fixer
+_hf = Fixer(dec(d['img']['N-arm5-arm5'])); _hn = 0
+for k in d['poses']:
+    o, inf = _hf.fix(dec(d['img'][k]))
+    if inf: d['img'][k] = uri(o); _hn += 1
+print('hairfix', _hn)
 # 12-29 (사용자 '중력방향을 생각해 … 물리엔진부터'): 자세마다 무게중심 = 몸 그림 칠한 칸들의 가운데 (자세 그림 좌표)
 for k, p in d['poses'].items():
     a = dec(d['img'][k]); ys, xs = np.nonzero(a[:, :, 3] > 0); p['com'] = [round(float(xs.mean()) + .5, 1), round(float(ys.mean()) + .5, 1)]
