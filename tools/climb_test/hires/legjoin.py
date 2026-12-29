@@ -188,6 +188,9 @@ for nm, key in (('SHOE', 'SHOE'), ('SHOE_TIP', 'TIP'), ('SHOE_SMEAR', 'SMEAR')):
     rows_ = json.loads(re.search(r'const ' + nm + r' = (\[[^\]]*\])', dsrc).group(1))
     last = rows_[-1]; d['shoeSole'][key] = {'h': len(rows_), 'w': len(rows_[0]), 'cols': [i for i, ch in enumerate(last) if ch != '.']}
 print('sole', d['shoeSole'])
+# 12-29 (사용자 '중력방향을 생각해 … 물리엔진부터'): 자세마다 무게중심 = 몸 그림 칠한 칸들의 가운데 (자세 그림 좌표)
+for k, p in d['poses'].items():
+    a = dec(d['img'][k]); ys, xs = np.nonzero(a[:, :, 3] > 0); p['com'] = [round(float(xs.mean()) + .5, 1), round(float(ys.mean()) + .5, 1)]
 js = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
 open(os.environ.get('OUTDIR', '/home/claude/hires') + '/data.js', 'w').write('const CLIMB_DATA=' + js + ';\n')
 open(os.environ.get('OUTDIR', '/home/claude/hires') + '/data_node.js', 'w').write('module.exports=' + js + '\n')

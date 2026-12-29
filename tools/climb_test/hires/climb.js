@@ -127,6 +127,22 @@
   // 한 번에 손이나 발 하나만 움직인다. 나머지 셋은 지금 잡은 홀드에 그대로 닿아 있어야 한다(손 5px, 발 8px).
   // (예전엔 '두 발 다시 딛기'가 있어서 발 하나를 눌렀는데 두 발이 같이 옮겨 갔다. 이제 없다)
   const NUDGE = []; for (let r = 1; r <= 5; r++) for (const ax of [0, -1, 1, -2, 2, -3, 3]) for (const ay of [r, -r]) if (Math.abs(ax) <= r) NUDGE.push([ax, ay]);
+  // 12-29 (사용자 '중력방향을 생각해 그럼 무게중심이 무너질거아냐 물리엔진부터 구현하자'): 균형 판정.
+  // 손발이 홀드 모양마다 받을 수 있는 힘으로 무게중심을 버틸 때만 그 수를 둔다: 옮긴 뒤 네 점(또는 세 점)으로 버티고, 옮기는 동안(그 손발을 뗀 채) 남은 손발로도 버텨야 한다
+  const PH = (typeof CLIMB_PHYS !== 'undefined') ? CLIMB_PHYS : (typeof require !== 'undefined' ? require('./phys.js') : null);
+  let PHYS = !(typeof process !== 'undefined' && process.env && process.env.NOPHYS);   // 끄면 예전처럼 닿기만 보고 (못 가는 까닭을 알려 줄 때 씀)
+  const hKind = h => Math.floor(hIdx(h) / 8);
+  function contacts(holds) { return holds.map((h, m) => h ? { p: h, kind: hKind(h), m } : null) }
+  function comOf(k, off) { const c = P[k].com; return c ? [c[0] + off[0], c[1] + off[1]] : null }
+  function balOk(st, kb, ox, oy, h2, m) {
+    if (!PH || !PHYS) return true;
+    const c1 = comOf(kb, [ox, oy]); if (!c1) return true;
+    const cs = contacts(h2); if (cs[m] && !PH.bears(cs[m], c1)) return false;   // 새로 댄 손발이 힘을 못 받으면(다리가 홀드 면과 어긋나 미끄러짐) 못 간다
+    if (!PH.balance(cs, c1)) return false;                       // 옮긴 뒤
+    const rest = contacts(h2.map((h, i) => i === m ? null : h));            // 옮기는 동안: 그 손발을 뗀 채
+    const c0 = comOf(st.pose, st.off);
+    return !!(PH.balance(rest, c1) || (c0 && PH.balance(rest, c0)));       // 몸을 먼저 옮기고 떼거나, 뗀 뒤 옮기거나
+  }
   const DOWN = [6, 12, 6, 12];         // 옮기는 손발이 아래로 내려가도 되는 한도
   function steps(st, wall0, stopFn) {
     const out = [], k = st.pose, holds = st.holds;
@@ -172,6 +188,7 @@
             if (!okH) continue;
             h2[m] = okH;
           }
+          if (!balOk(st, kb, ox, oy, h2, m)) continue;
           out.push({ pose: kb, off: [ox, oy], holds: h2, moved: [m], err: e });
           if (stopFn && stopFn(out[out.length - 1])) return out;
           break;
@@ -444,6 +461,6 @@
     const st = { pose: k, off: [0, 0], holds: t.map(p => [p[0], p[1]]), hist: [k] };
     return { st, wall: st.holds.map(h => h.slice()) };
   }
-  const api = { soleOk, footDrawOk, planTo, rescue, reachable, makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
+  const api = { PH, setPhys: v => { const w = PHYS; PHYS = v; return w }, soleOk, footDrawOk, balOk, contacts, comOf, hKind, planTo, rescue, reachable, makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
   if (typeof module !== 'undefined') module.exports = api; else root.CLIMB = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

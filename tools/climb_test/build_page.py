@@ -10,8 +10,9 @@ parts = re.split(r'(<script>|</script>)', h)
 bodies = [i for i, p in enumerate(parts) if i > 0 and parts[i - 1] == '<script>']
 assert len(bodies) == 5
 for idx, f in zip(bodies[1:], ['data.js', 'climb.js', 'draw.js', 'page.js']):
-    extra = ''.join(open(DIR + 'admin/' + g, encoding='utf-8').read() + '\n' for g in ('rig.js', 'admin.js') if f == 'page.js' and os.path.exists(DIR + 'admin/' + g))   # 어드민 패널(고해상도 샘플만)
-    parts[idx] = '\n' + open(DIR + f, encoding='utf-8').read() + '\n' + extra
+    extra = ''.join(open(DIR + 'admin/' + g, encoding='utf-8').read() + '\n' for g in ('rig.js', 'admin.js') if f == 'page.js' and os.path.exists(DIR + 'admin/' + g))
+    pre = open(DIR + 'phys.js', encoding='utf-8').read() + '\n' if f == 'climb.js' and os.path.exists(DIR + 'phys.js') else ''   # 균형 판정 (12-29, 고해상도 샘플만): climb.js 앞에
+    parts[idx] = '\n' + pre + open(DIR + f, encoding='utf-8').read() + '\n' + extra
 out = ''.join(parts)
 guard = ("<script>/*ver*/(function(){var B='" + build + "';window.CLIMB_BUILD=B;try{fetch('" + VER + "?t='+Date.now(),{cache:'no-store'})"
          ".then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();if(v&&v!==B&&location.search.indexOf('v='+v)<0)"

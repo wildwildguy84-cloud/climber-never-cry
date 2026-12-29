@@ -87,7 +87,9 @@
       const r = C.reachable(S.st, F.holds); S.cand = r.length ? r : C.rescue(S.st, F.holds, Math.random).cand;
       say('손발이 닿는 홀드가 반짝여요'); return;
     }
-    say(d > 170 ? '너무 멀어요. 손발이 닿는 홀드를 골라요' : '지금 자세로는 손이나 발이 닿지 않아요');
+    // 12-29: 닿기는 하는데 균형을 못 잡는 수면 그렇다고 알려 준다
+    let fall = false; if (d <= 170) { const w = C.setPhys(false); try { fall = C.reachable(S.st, F.holds).some(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1)) } finally { C.setPhys(w) } }
+    say(fall ? '닿긴 하는데 무게중심이 무너져서 떨어져요' : d > 170 ? '너무 멀어요. 손발이 닿는 홀드를 골라요' : '지금 자세로는 손이나 발이 닿지 않아요');
   }
   cv.addEventListener('pointerdown', e => {
     if (!S || busy || planning) return;
@@ -104,6 +106,27 @@
     goTo(hold);
   });
   document.getElementById('reset').onclick = reset;
+  // 12-29 확인용 '균형 보기' (기본 꺼짐): 무게중심(노란 점, 아래로 중력 선), 손발마다 홀드가 밀어 주는 힘(초록 화살, 길이 = 힘 크기), 힘을 못 받는 손발(빨간 X)
+  let BAL = false; { const b = document.getElementById('bal'); if (b) b.onclick = () => { BAL = !BAL; b.textContent = BAL ? '균형 끄기' : '균형 보기' } }
+  function drawBal(D) {
+    const st = D.st, PH = C.PH; if (!PH || !st) return;
+    ctx.setTransform(Dr.Z, 0, 0, Dr.Z, 0, 0);
+    const cx = Math.round(S.cam[0]), cy = Math.round(S.cam[1]), sx = x => Math.round(x - cx + Dr.W / 2 / Dr.Z), sy = y => Math.round(y - cy + Dr.H * 0.6 / Dr.Z);
+    const dot = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1) };
+    const line = (x0, y0, x1, y1, c, gap) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0))); for (let i = 0; i <= n; i++) if (!gap || i % 3 < 2) dot(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), c) };
+    const com = C.comOf(st.pose, st.off); if (!com) return;
+    const cs = C.contacts(st.holds), f = PH.balance(cs, com), X = sx(com[0]), Y = sy(com[1]);
+    line(X, Y, X, Y + 40, '#ffe14d', true);
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (Math.abs(a) + Math.abs(b) <= 3) dot(X + a, Y + b, Math.abs(a) + Math.abs(b) === 3 ? '#000' : '#ffe14d');
+    const live = cs.filter(Boolean); let k = 0;
+    cs.forEach(c => {
+      if (!c) return; const hx = sx(c.p[0]), hy = sy(c.p[1]), fi = f ? f[k] : null; k++;
+      if (!PH.bears(c, com)) { for (let i = -3; i <= 3; i++) { dot(hx + i, hy + i, '#ff3b3b'); dot(hx + i, hy - i, '#ff3b3b') } return }
+      if (fi) { const L = Math.hypot(fi[0], fi[1]) * 40; if (L > 1) { const ex = hx + fi[0] * 40, ey = hy + fi[1] * 40; line(hx, hy, ex, ey, '#5cff8a'); const a = Math.atan2(fi[1], fi[0]); for (const s of [2.5, -2.5]) line(ex, ey, ex - 5 * Math.cos(a + s * 0.25), ey - 5 * Math.sin(a + s * 0.25), '#5cff8a') } }
+      dot(hx, hy, '#fff');
+    });
+    if (!f) { ctx.fillStyle = '#ff3b3b'; ctx.font = '8px sans-serif'; ctx.fillText('균형 못 잡음', X - 20, Y - 6) }
+  }
   { const tip = document.getElementById('tip'); if (tip && window.CLIMB_BUILD) tip.textContent += ' · 판 ' + window.CLIMB_BUILD; }   // 폰에서 어느 판인지 보이게
   window.__climbTest = { get S() { return S } }; window.__climbImg = img;   // 자동 시험용
   let last = performance.now();
@@ -127,7 +150,7 @@
         if (p < 1) { const dy = Dr.ev(Math.round(4 * Math.sin(Math.PI * p))); if (dy) D = Object.assign({}, S, { st: Object.assign({}, S.st, { off: [S.st.off[0], S.st.off[1] + dy] }), snapOff: S.st.off }) }
         else S.settle = null;
       }
-      Dr.draw(ctx, D, img, t); present();
+      Dr.draw(ctx, D, img, t); if (BAL) drawBal(D); present();
       const tt = t - toastT; const el = document.getElementById('toast');
       el.textContent = toastMsg; el.style.opacity = tt < 900 ? 1 : 0;
     }
