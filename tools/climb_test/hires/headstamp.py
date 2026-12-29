@@ -1,28 +1,33 @@
-# 12-29 (사용자 '몸은 자연스러운데 머리카락이 자꾸 바뀜'): 모든 자세에 같은 머리 그림 한 장(캐릭터 시트 = 기본 자세 N 머리)을 쓴다.
+# 12-29 (사용자 '몸은 자연스러운데 머리카락이 자꾸 바뀜', '머리 이게 캐릭터 시트임??'): 모든 자세에 캐릭터 시트의 '머리' 칸 그림을 그대로 쓴다.
+# 시트의 머리 칸 = 자세 N-arm2-arm2 그림의 (90,28)~(124,56) 칸 (make_sheet.py). 그중 머리카락 줄(31~50)만, 목 초커·목은 자세마다 제 것.
 # 자세마다 고개 자리(머리 아래쪽 모양이 맞는 곳)를 찾아, 원래 머리카락을 지우고 같은 머리를 그 자리에 붙인다. 팔이 머리 앞이면 팔은 그대로 둔다.
 import numpy as np
 from collections import deque
 HAIR = [(0x72,0x26,0x14),(0x93,0x34,0x1e),(0x62,0x23,0x1e),(0x44,0x13,0x17),(0xb8,0x56,0x2e),(0x9d,0x4a,0x42),(0x29,0x11,0x12)]
+CHOKER = [(0x2a,0x29,0x2a),(0x40,0x3e,0x42),(0x4e,0x50,0x4d),(0x2a,0x11,0x1e)]   # 목 초커 (머리 밑에 붙는 자리 맞춤용)
 EXTRA = [(0xc2,0x6e,0x4a),(0xe2,0x7d,0x54),(0x4f,0x34,0x2f)]
 def cmask(a, cols):
     m = np.zeros(a.shape[:2], bool)
     for c in cols: m |= (a[:,:,0]==c[0])&(a[:,:,1]==c[1])&(a[:,:,2]==c[2])&(a[:,:,3]>0)
     return m
 class Stamp:
-    Y0, Y1, X0, X1 = 31, 53, 93, 119          # 기본 자세 그림에서 머리만 있는 칸 (목·어깨 위)
+    Y0, Y1, X0, X1 = 31, 50, 93, 120          # N-arm2-arm2 그림에서 시트 머리 칸의 머리카락 줄 (51~53은 초커)
     def __init__(self, N):
         self.N = N; H, W = N.shape[:2]
         self.S = np.zeros((H, W), bool); self.S[self.Y0:self.Y1 + 1, self.X0:self.X1 + 1] = N[self.Y0:self.Y1 + 1, self.X0:self.X1 + 1, 3] > 0
-        hm = cmask(N, HAIR) & self.S; self.low = hm.copy(); self.low[:self.Y0 + 13] = False   # 머리 아래쪽(목 위)으로 자리를 맞춘다
+        hm = cmask(N, HAIR) & self.S; self.low = hm.copy(); self.low[:self.Y0 + 11] = False
+        self.chk = cmask(N, CHOKER); self.chk[:self.Y1 + 1] = False; self.chk[self.Y1 + 4:] = False; self.chk[:, :self.X0] = False; self.chk[:, self.X1 + 1:] = False   # 머리 아래쪽(목 위)으로 자리를 맞춘다
     def locate(self, a):
-        M = cmask(a, HAIR); M[90:] = False
+        M = cmask(a, HAIR); M[90:] = False; K = cmask(a, CHOKER); K[95:] = False
         ly, lx = np.nonzero(self.low); w = 1 + (ly - ly.min()) / 3.0   # 아래로 갈수록 무겁게 (목에 붙는 줄)
+        cy_, cx_ = np.nonzero(self.chk)   # 머리 바로 밑 초커가 제 초커에 오게
         best = None
         for dy in range(-12, 22):
             for dx in range(-22, 23):
                 yy, xx = ly + dy, lx + dx
                 ok = (yy >= 0) & (yy < a.shape[0]) & (xx >= 0) & (xx < a.shape[1])
-                sc = (w[ok] * M[yy[ok], xx[ok]]).sum() / w.sum()
+                y2, x2 = cy_ + dy, cx_ + dx; ok2 = (y2 >= 0) & (y2 < a.shape[0]) & (x2 >= 0) & (x2 < a.shape[1])
+                sc = ((w[ok] * M[yy[ok], xx[ok]]).sum() + 1.5 * K[y2[ok2], x2[ok2]].sum()) / (w.sum() + 1.5 * len(cy_))
                 if not best or sc > best[0]: best = (sc, dy, dx)
         return best
     def apply(self, a):
