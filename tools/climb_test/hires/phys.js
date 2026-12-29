@@ -44,13 +44,13 @@
     const x = new Array(n).fill(0); for (let i = 0; i < m; i++) if (basis[i] < n) x[basis[i]] = T[i][N]; return x;
   }
   // contacts: [{ p:[x,y], kind, m }], com:[x,y]. 버티면 각 손발 힘 [fx, fy] 목록, 못 버티면 null
-  function balance(contacts, com, W = 1) {
+  function balance(contacts, com, W = 1, cap = 1) {
     const C = contacts.filter(c => c && c.p); if (!C.length) return null;
     if (!C.some(c => c.m === 0 || c.m === 2)) return null;   // 세운 벽: 손이 하나도 없으면 뒤로 넘어간다 (벽에서 몸이 떨어지는 쪽은 이 평면 밖이라, 손 하나는 꼭)
     const cs = C.map(c => cone(c.kind, c.m, c.p, com)), n = C.length;
     // 변수: 손발마다 방향 5개의 크기, 그리고 한도 여유 s (합 + s = max)
     const G = 5, V = G + 1, cols = V * n, A = []; for (let r = 0; r < 3 + n; r++) A[r] = new Array(cols).fill(0);
-    const b = [0, -W, 0]; for (let i = 0; i < n; i++) b.push(cs[i].max);
+    const b = [0, -W, 0]; for (let i = 0; i < n; i++) b.push(cs[i].max * cap);
     for (let i = 0; i < n; i++) {
       const rx = C[i].p[0] - com[0], ry = C[i].p[1] - com[1];
       cs[i].E.forEach((e, k) => { const j = V * i + k; if (!e) return; A[0][j] = e[0]; A[1][j] = e[1]; A[2][j] = rx * e[1] - ry * e[0]; A[3 + i][j] = 1 });
@@ -61,8 +61,14 @@
     const x = feasible(A, b); if (!x) return null;
     return C.map((c, i) => { let fx = 0, fy = 0; cs[i].E.forEach((e, k) => { fx += x[V * i + k] * e[0]; fy += x[V * i + k] * e[1] }); return [fx, fy] });
   }
+  // 보여 주기용: 손발에 고르게 나눈 힘 (가장 힘든 손발의 몫이 가장 작은 나눔, 손발 한도를 줄여 가며 찾는다)
+  function spread(contacts, com) {
+    let f = balance(contacts, com); if (!f) return null; let lo = 0, hi = 1;
+    for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2, g = balance(contacts, com, 1, mid); if (g) { f = g; hi = mid } else lo = mid }
+    return f;
+  }
   // 새로 댄 손발이 힘을 받을 수 있는지 (팔다리 방향이 홀드가 받아 주는 방향 안인지)
   function bears(c, com) { return cone(c.kind, c.m, c.p, com).E.length > 0 }
-  const api = { balance, cone, bears, FOOT, HAND, ROOT };
+  const api = { balance, spread, cone, bears, FOOT, HAND, ROOT };
   if (typeof module !== 'undefined') module.exports = api; else root.CLIMB_PHYS = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

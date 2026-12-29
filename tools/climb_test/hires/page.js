@@ -115,14 +115,14 @@
     const dot = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1) };
     const line = (x0, y0, x1, y1, c, gap) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0))); for (let i = 0; i <= n; i++) if (!gap || i % 3 < 2) dot(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), c) };
     const com = C.comOf(st.pose, st.off); if (!com) return;
-    const cs = C.contacts(st.holds), f = PH.balance(cs, com), X = sx(com[0]), Y = sy(com[1]);
+    const cs = C.contacts(st.holds), f = PH.spread(cs, com), X = sx(com[0]), Y = sy(com[1]);
     line(X, Y, X, Y + 40, '#ffe14d', true);
     for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (Math.abs(a) + Math.abs(b) <= 3) dot(X + a, Y + b, Math.abs(a) + Math.abs(b) === 3 ? '#000' : '#ffe14d');
     const live = cs.filter(Boolean); let k = 0;
     cs.forEach(c => {
       if (!c) return; const hx = sx(c.p[0]), hy = sy(c.p[1]), fi = f ? f[k] : null; k++;
       if (!PH.bears(c, com)) { for (let i = -3; i <= 3; i++) { dot(hx + i, hy + i, '#ff3b3b'); dot(hx + i, hy - i, '#ff3b3b') } return }
-      if (fi) { const L = Math.hypot(fi[0], fi[1]) * 40; if (L > 1) { const ex = hx + fi[0] * 40, ey = hy + fi[1] * 40; line(hx, hy, ex, ey, '#5cff8a'); const a = Math.atan2(fi[1], fi[0]); for (const s of [2.5, -2.5]) line(ex, ey, ex - 5 * Math.cos(a + s * 0.25), ey - 5 * Math.sin(a + s * 0.25), '#5cff8a') } }
+      if (fi) { const L = Math.hypot(fi[0], fi[1]) * 70; if (L > 1) { const ex = hx + fi[0] * 70, ey = hy + fi[1] * 70; line(hx, hy, ex, ey, '#5cff8a'); const a = Math.atan2(fi[1], fi[0]); for (const s of [2.5, -2.5]) line(ex, ey, ex - 5 * Math.cos(a + s * 0.25), ey - 5 * Math.sin(a + s * 0.25), '#5cff8a') } }
       dot(hx, hy, '#fff');
     });
     if (!f) { ctx.fillStyle = '#ff3b3b'; ctx.font = '8px sans-serif'; ctx.fillText('균형 못 잡음', X - 20, Y - 6) }
