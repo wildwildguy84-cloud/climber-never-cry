@@ -359,6 +359,8 @@
     const F = { extra: (typeof process !== 'undefined' && process.env && process.env.EXTRA) ? +process.env.EXTRA : 3, holds: wall0.map(h => h.slice()), walkers: [{ st: st0 }, { st: st0 }, { st: st0 }], top: 0, filledTo: 200, rnd };
     return F;
   }
+  // 12-29 ('홀드 겁나 반짝거리고'): 화면에 보이는 홀드는 길을 까는 동안 지우거나 새로 깔지 않는다. F.view = [위, 아래] (벽 좌표, 화면이 보이는 높이)
+  const inView = (F, h) => !!(F.view && h[1] > F.view[0] - 30 && h[1] < F.view[1] + 30);
   const deadKey = H => [1, 3].map(i => H[i] ? Math.round(H[i][0] / 3) + ',' + Math.round(H[i][1] / 3) : '-').join('|');
   function walkOnce(F, w) {   // 길잡이 한 수: 지금 게임 규칙 그대로(새 홀드를 만들며) 한 수 오른다. 막히면 몇 수 되돌아가 다른 길로
     const prev = FIXED; FIXED = false; GENONLY = w.fails > 10 ? 2 : 1;   // 오래 막히면 원래 자세 모두로 (12-28: 새 다리 조합 자세는 길잡이가 쓰지 않는다. 조합 자세에서 길잡이 셋이 같이 막혔다)
@@ -378,7 +380,7 @@
       const back = Math.min(w.trail.length, (w.fails > 12 ? 6 : 2) + Math.floor(F.rnd() * (w.fails > 12 ? 8 : 4)));   // 오래 막히면 더 많이 되돌아간다
       for (let i = 0; i < back; i++) {
         const t = w.trail.pop();
-        for (const h of t.added) { const j = F.holds.findIndex(q => hyp(q[0] - h[0], q[1] - h[1]) < 1); if (j >= 0) F.holds.splice(j, 1) }
+        for (const h of t.added) { if (inView(F, h)) continue; const j = F.holds.findIndex(q => hyp(q[0] - h[0], q[1] - h[1]) < 1); if (j >= 0) F.holds.splice(j, 1) }
         w.st = t.st;
       }
       w.random = 3; return;
@@ -388,7 +390,7 @@
     const added = [];
     for (const c of ch) for (const m of c.moved) { const h = c.holds[m]; if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { F.holds.push(h); added.push(h) } }
     // 12-28: 새로 깐 길 홀드와 겹치는 덤 홀드는 치운다 (사람이 지금 잡고 있는 홀드는 그대로). 덤 홀드에 길이 막혀 길잡이가 5m쯤에서 멈췄다
-    for (const h of added) for (let j = F.holds.length - 1; j >= 0; j--) { const q = F.holds[j]; if (q.x && q !== h && FAR(h[0] - q[0], h[1] - q[1]) < 1 && !(F.keep || []).some(k => k && hyp(k[0] - q[0], k[1] - q[1]) < 1)) F.holds.splice(j, 1) }
+    for (const h of added) for (let j = F.holds.length - 1; j >= 0; j--) { const q = F.holds[j]; if (q.x && q !== h && !inView(F, q) && FAR(h[0] - q[0], h[1] - q[1]) < 1 && !(F.keep || []).some(k => k && hyp(k[0] - q[0], k[1] - q[1]) < 1)) F.holds.splice(j, 1) }
     // 이 자리에서 손발 하나로 닿는 다른 자리도 홀드로 (모든 자세로, 몇 개만): 사람이 고를 수 있는 홀드가 늘어난다
     if (F.extra) {
       const was = FREE; FREE = true; FIXED = false;
@@ -426,12 +428,12 @@
   function extendField(F, topY, maxMoves = 400, maxMs = 1e9) {   // topY: 이 높이(음수)까지 길잡이를 올린다 (maxMs 넘으면 다음에 이어서)
     let n = 0; const t0 = Date.now(); const before = new Set(F.holds.map(h => h[0] + ',' + h[1]));
     while (n < maxMoves && Date.now() - t0 < maxMs) {
-      const lag = F.walkers.filter(w => w.st.off[1] > topY); if (!lag.length) break;
+      const lag = F.walkers.filter(w => w.st.off[1] > topY && !(F.view && F.bg && w.st.off[1] + 200 > F.view[0] - 30)); if (!lag.length) break;   // 쉬는 동안(F.bg)은 화면 위로 벗어난 길잡이만 (보이는 곳에 홀드가 생기지 않게)
       for (const w of lag) { walkOnce(F, w); n++ }
     }
     if (F.pending && F.pending.length) {   // 모든 길잡이 몸보다 아래로 내려간 자리만 깐다
       const low = Math.max(...F.walkers.map(w => w.st.off[1])) + 230, keep = [];
-      for (const h of F.pending) { if (h[1] > low) { if (F.holds.every(q => FAR(h[0] - q[0], h[1] - q[1]) >= 1 || hyp(h[0] - q[0], h[1] - q[1]) < 1)) { if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { h.x = 1; F.holds.push(h) } } } else keep.push(h) }
+      for (const h of F.pending) { if (inView(F, h)) { keep.push(h); continue } if (h[1] > low) { if (F.holds.every(q => FAR(h[0] - q[0], h[1] - q[1]) >= 1 || hyp(h[0] - q[0], h[1] - q[1]) < 1)) { if (!F.holds.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { h.x = 1; F.holds.push(h) } } } else keep.push(h) }
       F.pending = keep;
     }
     // pruneField(F, before);   12-28: 길잡이가 이미 그림이 닿는 자리에만 깔아 지울 게 거의 없고(15개 중 0.4개) 느려서 끔

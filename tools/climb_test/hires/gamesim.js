@@ -9,7 +9,7 @@ for (let sd = +(process.env.SEED0 || 1); sd < +(process.env.SEED0 || 1) + +(proc
   let st = s.st;
   for (let i = 0; i < +(process.env.MOVES || 40); i++) {
     const t = Date.now(); globalThis.TM = globalThis.TM || { ext: 0, reach: 0, resc: 0, mext: 0, mreach: 0, mresc: 0 };
-    F.keep = st.holds; if (Math.min(...F.walkers.map(w => w.st.off[1])) > st.off[1] - 900) { if (process.env.BG) C.extendField(F, st.off[1] - 1300, +process.env.BG, 1e9); else C.extendField(F, st.off[1] - 1300, 150, 120) }   // BG=n: 쉬는 동안 길잡이 n수 (폰에서 뒤에서 계속 깔 때)
+    F.keep = st.holds; F.view = [st.off[1] + 100 - 210, st.off[1] + 100 + 140]; if (Math.min(...F.walkers.map(w => w.st.off[1])) > st.off[1] - 900) { if (process.env.BG) { F.bg = true; C.extendField(F, st.off[1] - 1300, +process.env.BG, 1e9); F.bg = false; if (Math.min(...F.walkers.map(w => w.st.off[1])) > st.off[1] - 300) C.extendField(F, st.off[1] - 1300, 150, 120) } else if (0) C.extendField(F, st.off[1] - 1300, +process.env.BG, 1e9); else C.extendField(F, st.off[1] - 1300, 150, 120) }   // BG=n: 쉬는 동안 길잡이 n수 (폰에서 뒤에서 계속 깔 때)
     if (process.env.UPH) C.upHolds(st, F.holds, rnd);
     const t1 = Date.now(); TM.ext += t1 - t; TM.mext = Math.max(TM.mext, t1 - t);
     let r = C.reachable(st, F.holds); TM.reach += Date.now() - t1; TM.mreach = Math.max(TM.mreach, Date.now() - t1);
