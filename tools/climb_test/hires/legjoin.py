@@ -189,13 +189,14 @@ for nm, key in (('SHOE', 'SHOE'), ('SHOE_TIP', 'TIP'), ('SHOE_SMEAR', 'SMEAR')):
     rows_ = json.loads(re.search(r'const ' + nm + r' = (\[[^\]]*\])', dsrc).group(1))
     last = rows_[-1]; d['shoeSole'][key] = {'h': len(rows_), 'w': len(rows_[0]), 'cols': [i for i, ch in enumerate(last) if ch != '.']}
 print('sole', d['shoeSole'])
-# 12-29 (사용자 '머리가 가일이다..'): 다리 든 자세들(원본 그림) 머리 위 각진 덩어리를 지우고 기본 자세 머리 윗부분으로 둥글게 (hairfix.py, 머리만)
-sys.path.insert(0, '/home/claude/hires'); from hairfix import Fixer
-_hf = Fixer(dec(d['img']['N-arm5-arm5'])); _hn = 0
+# 12-29 (사용자 '머리가 가일이다..' → '몸은 자연스러운데 머리카락이 자꾸 바뀜'): 모든 자세에 같은 머리 그림 한 장(기본 자세 N 머리 = 캐릭터 시트)을 쓴다.
+# 자세마다 고개 자리를 찾아 원래 머리카락을 지우고 같은 머리를 붙인다 (headstamp.py, 머리와 머리 둘레 떠 있는 점만. 몸·손·발은 그대로)
+sys.path.insert(0, '/home/claude/hires'); from headstamp import Stamp
+_hs = Stamp(dec(d['img']['N-arm5-arm5'])); _low = []
 for k in d['poses']:
-    o, inf = _hf.fix(dec(d['img'][k]))
-    if inf: d['img'][k] = uri(o); _hn += 1
-print('hairfix', _hn)
+    o, inf = _hs.apply(dec(d['img'][k])); d['img'][k] = uri(o)
+    if inf['score'] < 0.85: _low.append((k, inf['score']))
+print('headstamp', len(d['poses']), 'low', _low[:8])
 # 12-29 (사용자 '중력방향을 생각해 … 물리엔진부터'): 자세마다 무게중심 = 몸 그림 칠한 칸들의 가운데 (자세 그림 좌표)
 for k, p in d['poses'].items():
     a = dec(d['img'][k]); ys, xs = np.nonzero(a[:, :, 3] > 0); p['com'] = [round(float(xs.mean()) + .5, 1), round(float(ys.mean()) + .5, 1)]
