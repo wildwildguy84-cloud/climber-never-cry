@@ -4,6 +4,8 @@
   const ev = v => Math.round(v);   // 고해상도 샘플: 1픽셀 = 1도트
   const Z = 2;   // 화면을 두 배로 당겨 보여 준다
   const SHOE = [".......OOOO...", "......OKKKKO..", ".....ODHHMDDO.", "....ORLLRDMDO.", "...ORLRRRrDDO.", "..ORLRRRrrDDDO", ".ORRRRRrrrDDDO", "OMRRRrrrrDDDDO", "OMMMMDDDDDDDDO", "OSSSSSSSSSSSSO", ".OOOOOOOOOOOO."];
+  const MARK_HAND = { x: 8.5, y: 12.5, c: [2, 4, 2, 5, 2, 6, 2, 7, 2, 8, 2, 9, 2, 10, 2, 11, 2, 12, 2, 13, 2, 14, 3, 3, 3, 15, 4, 3, 4, 16, 5, 2, 5, 3, 5, 4, 5, 5, 5, 6, 5, 7, 5, 8, 5, 9, 5, 17, 6, 1, 6, 17, 7, 1, 7, 17, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8, 6, 8, 7, 8, 8, 8, 9, 8, 17, 9, 0, 9, 17, 10, 0, 10, 17, 11, 1, 11, 2, 11, 3, 11, 4, 11, 5, 11, 6, 11, 7, 11, 8, 11, 9, 11, 17, 12, 2, 12, 16, 13, 2, 13, 15, 14, 3, 14, 4, 14, 5, 14, 6, 14, 7, 14, 8, 14, 9, 14, 10, 14, 14, 15, 10, 15, 14, 16, 9, 16, 13, 17, 8, 17, 12, 18, 8, 18, 11, 19, 9, 19, 10] };   // 2px 칸 (x, y) 목록, x/y = 홀드가 올 가운데
+  const MARK_FOOT = { x: 8.5, y: 11.5, c: [2, 4, 3, 3, 3, 4, 3, 7, 3, 8, 3, 9, 3, 10, 4, 6, 4, 11, 4, 12, 5, 2, 5, 3, 5, 5, 5, 13, 5, 14, 5, 15, 5, 16, 6, 2, 6, 3, 6, 5, 6, 17, 7, 5, 7, 18, 8, 1, 8, 2, 8, 5, 8, 18, 9, 1, 9, 2, 9, 5, 9, 18, 10, 5, 10, 18, 11, 2, 11, 3, 11, 5, 11, 17, 12, 1, 12, 2, 12, 3, 12, 5, 12, 13, 12, 14, 12, 15, 12, 16, 13, 2, 13, 3, 13, 6, 13, 12, 14, 7, 14, 8, 14, 9, 14, 10, 14, 11] };
   const SHOE_C = { O: '#2a292a', D: '#403e42', M: '#4e504d', H: '#6a6867', R: '#cf513f', L: '#e27d54', r: '#93341e', S: '#261f37', K: '#ec9f75' };
   const SHOE_TIP = ["........OOOO..", ".......OKKKKO.", "......ODHHMDDO", ".....ORLLRDMDO", "....ORLRRRrDDO", "...ORLRRRrrDDO", "..ORRRRRrrDDSO", ".ORRRRrrrDSSO.", "ORRRrrrrSSOO..", "OMMMDSSSOO....", "OSSSSOOO......", ".OOOO........."];   // 작은 홀드에 앞꿈치로 (뒤꿈치 3칸 들기)
   const SHOE_SMEAR = [".......OOOO...", "......OKKKKO..", ".....ODHHMDDO.", "...OORLLRDMDO.", ".OORLRRRRrDDO.", "ORLRRRRrrrDDDO", "OMRRRRrrrrDDDO", "OSMMRrrrrDDDDO", ".OSSMMDDDDDDDO", "..OOSSSSSSSSSO", "....OOOSSSSSSO", ".......OOOOOO."];   // 큰 홀드에 밑창 넓게 (뒤꿈치 2칸 낮추기)
@@ -29,14 +31,6 @@
     }
     // 고를 수 있는 홀드: 은색 테두리가 깜빡인다 (2픽셀 도트)
     const blink = (Math.floor(t / 260) % 2) === 0;
-    for (const c of S.cand) for (const m of c.moved) {
-      const h = c.holds[m], x = sx(h[0]), y = sy(h[1]) + 4;
-      ctx.fillStyle = blink ? '#f5e7d3' : '#cfbfb4';
-      for (let a = 0; a < 20; a++) {
-        const th = a / 20 * Math.PI * 2, rx = 16, ry = 12;
-        ctx.fillRect(ev(Math.round(x + Math.cos(th) * rx)), ev(Math.round(y + Math.sin(th) * ry)), 2, 2);
-      }
-    }
     // 찍은 홀드(가는 중): 금색 테두리
     if (S.target) {
       const h = S.target, x = sx(h[0]), y = sy(h[1]) + 4; ctx.fillStyle = (Math.floor(t / 200) % 2) ? '#f2c14e' : '#c99a2e';
@@ -122,6 +116,15 @@
       const f = el < 0 ? 0 : 5;
       const fr = CD.handImg[(hd[2] ? 'L' : 'R') + hd[3]]; if (!fr) continue;
       const im = handIm(fr[f]); if (im) ctx.drawImage(im, hx + hd[0], hy + hd[1]);
+    }
+    // 12-30 (사용자 '손은 손 모양으로, 발은 발 모양으로 동그라미'): 손으로 잡을 홀드는 손바닥, 발로 디딜 홀드는 발바닥 테두리. 오른손·오른발은 좌우를 뒤집는다. 몸에 가리지 않게 사람 위에 그린다
+    for (const c of S.cand) for (const m of c.moved) {
+      const h = c.holds[m], x = sx(h[0]), y = sy(h[1]) + 4, mk = (m === 0 || m === 2) ? MARK_HAND : MARK_FOOT, mir = (m === 1 || m === 2);
+      ctx.fillStyle = blink ? '#f5e7d3' : '#cfbfb4';
+      for (let i = 0; i < mk.c.length; i += 2) {
+        const dx = mir ? (mk.x - mk.c[i] - 1) : (mk.c[i] - mk.x), dy = mk.c[i + 1] - mk.y;
+        ctx.fillRect(ev(Math.round(x + dx * 2)), ev(Math.round(y + dy * 2)), 2, 2);
+      }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }

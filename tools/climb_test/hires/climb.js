@@ -382,6 +382,10 @@
   // ── 벽에 홀드를 미리 깔기 ──
   // 길잡이 몇 명이 시작 자리부터 실제 규칙대로 올라가며 홀드를 깔고(그래서 늘 오를 길이 있다),
   // 길잡이가 한 수마다 고를 수 있었던 자리도 모두 홀드로 남긴다(그래서 깔린 홀드는 모두 손발이 닿을 수 있는 자리). 사람이 위로 올라가면 화면 밖 위쪽으로 이어서 깐다.
+  // 12-30 옆이동 시험 (사용자 '옆으로 못 가'): 옆길 527자리를 미리 다 따라가 보고, 자리마다 왼쪽 끝·오른쪽 끝까지 남은 수를 적어 둔 표 (-1 = 그 끝으로는 못 감)
+  const TRAVD = (typeof window !== 'undefined' && window.CLIMB_TRAVD) || (typeof process !== 'undefined' && process.env && process.env.TRAVD ? require(process.env.TRAVD) : null);
+  function travKey(st) { return st.pose + '|' + st.holds.map(h => h ? h[0] + ',' + h[1] : '-').join('|') }
+  function travInfo(st) { return TRAVD ? TRAVD[travKey(st)] || null : null }
   function sideEnd(k) { const e = SIDE_END[k]; return { pose: e.pose, off: e.off.slice(), holds: e.holds.map(h => h && h.slice()), hist: [e.pose] } }
   function makeField(st0, wall0, rnd) {
     const F = { extra: (typeof process !== 'undefined' && process.env && process.env.EXTRA) ? +process.env.EXTRA : 3, holds: wall0.map(h => { const c = h.slice(); if (h.s) c.s = 1; if (h.x) c.x = 1; return c }), walkers: NOSIDE ? [{ st: st0 }, { st: st0 }, { st: st0 }] : [], top: 0, filledTo: 200, rnd };
@@ -517,6 +521,6 @@
     const wall = st.holds.map(h => h.slice()); if (!NOSIDE) for (const h of SIDEWALL) if (!wall.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { const c = h.slice(); c.s = 1; wall.push(c) }
     return { st, wall };
   }
-  const api = { PH, setPhys: v => { const w = PHYS; PHYS = v; return w }, soleOk, footDrawOk, balOk, contacts, comOf, hKind, planTo, rescue, reachable, makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
+  const api = { travInfo, travKey, PH, setPhys: v => { const w = PHYS; PHYS = v; return w }, soleOk, footDrawOk, balOk, contacts, comOf, hKind, planTo, rescue, reachable, makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
   if (typeof module !== 'undefined') module.exports = api; else root.CLIMB = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

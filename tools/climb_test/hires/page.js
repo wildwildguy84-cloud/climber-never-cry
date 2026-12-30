@@ -29,6 +29,13 @@
     C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -500, 3000, 1500); C.setFixed(true);
     S = { anim: null, target: null, st: s.st, wall: F.holds, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; plan = []; refresh();
   }
+  // 12-30 옆이동: 왼쪽 끝·오른쪽 끝까지 남은 수 표(C.travInfo)로, 끝에 가까워지는 수만 고른다. 처음 누른 수가 한쪽 길이면 그 뒤로는 그쪽 길만
+  function travStep(st, c) { const me = C.travInfo(st), n = C.travInfo(C.advance(st, c)); if (!me || !n) return null; return { l: me[0] > 0 && n[0] >= 0 && n[0] < me[0], r: me[1] > 0 && n[1] >= 0 && n[1] < me[1] } }
+  function travCand(st, r) {
+    if (!C.travInfo(st)) return r;
+    const f = r.filter(c => { const k = travStep(st, c); return k && (S.dir < 0 ? k.l : S.dir > 0 ? k.r : (k.l || k.r)) });
+    return f.length ? f : r;
+  }
   function refresh() {
     busy = true;
     setTimeout(() => {
@@ -36,7 +43,7 @@
       S.wall = F.holds;
       S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
       const R0 = C.reachable(S.st, F.holds);
-      if (window.CLIMB_TRAVERSE) S.cand = R0;   // 12-30 옆이동 시험 (사용자 '가능한 홀드 표시해, 죄다 못 가네'): 지금 손이나 발 하나로 실제로 갈 수 있는 홀드만 늘 반짝인다 (누르면 그대로 간다)
+      if (window.CLIMB_TRAVERSE) S.cand = travCand(S.st, R0);   // 12-30 옆이동 시험 (사용자 '옆으로 못 가'): 갈 수 있는 수 가운데, 왼쪽 끝이나 오른쪽 끝까지 이어지는 수만 반짝인다 (막다른 곳으로 가는 수는 안 보임)
       if (!R0.length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
       busy = false; hud();
     }, 0);
@@ -60,12 +67,14 @@
     const fr = C.betweenFrames(S.st, c);   // 다리 드는 중 → 몸 일으키는 중 (원본 자세 그림, 손은 홀드에)
     const arrive = performance.now() + (fr.length ? fr.length * BTW_MS : 220);   // 손이 홀드에 닿는 때
     S.grab = Object.assign({}, S.grab); for (const m of c.moved) if (m === 0 || m === 2) S.grab[m] = arrive;
+    if (window.CLIMB_TRAVERSE && !S.dir) { const k = travStep(S.st, c); if (k && k.l !== k.r) S.dir = k.l ? -1 : 1 }
     S.st = C.advance(S.st, c); S.cand = []; S.denyN = 0; moves++;
     if (fr.length) { S.anim = { frames: fr, t0: performance.now() }; S.tween = null }
     else { S.anim = null; S.tween = { from, to: c.off.slice(), a: 0 } }
     // 손발이 홀드에 닿으면 몸무게가 실려 살짝(2도트) 내려앉았다가 버틴다
     S.settle = performance.now() + (fr.length ? fr.length * BTW_MS : 220);
     const lab = C.label(c.pose); toastMsg = NAME[lab] || ''; toastT = performance.now();
+    if (window.CLIMB_TRAVERSE) { const e = C.travInfo(S.st); if (e && (e[0] === 0 || e[1] === 0)) { toastMsg = (e[0] === 0 ? '왼쪽' : '오른쪽') + ' 끝까지 왔어요! 다시를 누르면 처음부터'; toastT = performance.now() + 2500 } }
     refresh();
   }
   function toWorld(px, py) {
@@ -80,13 +89,15 @@
   function say(msg) { toastMsg = msg; toastT = performance.now() }
   function goTo(hold) {
     if (S.st.holds.some(h => h && Math.hypot(h[0] - hold[0], h[1] - hold[1]) < 1)) { say('이미 잡고 있는 홀드예요'); return }
-    const go = C.reachable(S.st, F.holds).filter(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1));
+    const all = C.reachable(S.st, F.holds), ok = window.CLIMB_TRAVERSE ? travCand(S.st, all) : all;
+    const go = ok.filter(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1));
+    if (!go.length && window.CLIMB_TRAVERSE && all.some(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1))) { S.deny = { h: hold, t0: performance.now() }; say('그 홀드로 가면 길이 막혀요. 반짝이는 홀드를 골라요'); return }
     if (go.length) { pick(go[0]); return }
     S.deny = { h: hold, t0: performance.now() };
     const body = [S.st.off[0] + 102, S.st.off[1] + 100], d = Math.hypot(hold[0] - body[0], hold[1] - body[1]);
     S.denyN = (S.denyN || 0) + 1;
     if (S.denyN >= 2) {   // 두 번 연달아 못 가면 지금 손발이 닿는 홀드를 반짝여 알려 준다 (없으면 길을 열어 준다)
-      const r = C.reachable(S.st, F.holds); S.cand = r.length ? r : C.rescue(S.st, F.holds, Math.random).cand;
+      const r0 = C.reachable(S.st, F.holds), r = window.CLIMB_TRAVERSE ? travCand(S.st, r0) : r0; S.cand = r.length ? r : C.rescue(S.st, F.holds, Math.random).cand;
       say('손발이 닿는 홀드가 반짝여요'); return;
     }
     // 12-29: 닿기는 하는데 균형을 못 잡는 수면 그렇다고 알려 준다
