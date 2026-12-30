@@ -10,7 +10,7 @@ process.env.NOFUT='1';
 const R=(st,W)=>C.reachable({...st,past:[]},W);
 function dirty(st,W,rr){ const r=rr||R(st,W); const tg=new Set(); for(const q of r) for(const m of q.moved) tg.add(q.holds[m][0]+','+q.holds[m][1]); const held=new Set(st.holds.filter(Boolean).map(h=>h[0]+','+h[1])); const cx=st.off[0]+100, cy=st.off[1]+90; let n=0; for(const h of W) if(Math.abs(h[0]-cx)<85&&Math.abs(h[1]-cy)<105){ const k=h[0]+','+h[1]; if(!held.has(k)&&!tg.has(k)) n++ } return n }
 const back=(r,prev,strict)=>r.some(q=>(!process.env.STRICT||!strict||q.pose.split('~')[0]===prev.pose.split('~')[0])&&q.holds.every((h,i)=>(!h&&!prev.holds[i])||(h&&prev.holds[i]&&hyp(h[0]-prev.holds[i][0],h[1]-prev.holds[i][1])<1)));
-let n=0; const st0={...s.st,past:[]}; const open=[{st:st0,add:[],path:[st0]}]; const seen=new Set([key(st0)]); let best=open[0]; const t=Date.now();
+let n=0; const st0=process.env.STARTF? (()=>{ const o=JSON.parse(fs.readFileSync(process.env.STARTF))[+(process.env.SI||0)]; C.ensureKey(o.pose); return {pose:o.pose,off:o.off,holds:o.holds,hist:[o.pose],past:[]} })() : {...s.st,past:[]}; const open=[{st:st0,add:[],path:[st0]}]; const seen=new Set([key(st0)]); let best=open[0]; const t=Date.now();
 while(open.length&&n<NODES){ open.sort((a,b)=>kf(a.st)-kf(b.st)+(rnd()-.5)*6); const cur=open.shift(); n++;
  if(kf(cur.st)<kf(best.st)) best=cur; if(UP? -cur.st.off[1]>=GOAL : dir*cur.st.off[0]>=GOAL){best=cur;break}
  const W=base.concat(cur.add); C.setFixed(false); const g=C.steps({...cur.st,past:[]},W); C.setFixed(true);
@@ -19,7 +19,7 @@ while(open.length&&n<NODES){ open.sort((a,b)=>kf(a.st)-kf(b.st)+(rnd()-.5)*6); c
   const add=cur.add.concat(nh.map(h=>{const q=[h[0],h[1]]; q.s=1; return q})); const W2=base.concat(add);
   const R2=R(cur.st,W2); const hit=R2.find(x=>x.moved[0]===c.moved[0]&&hyp(x.holds[x.moved[0]][0]-c.holds[c.moved[0]][0],x.holds[x.moved[0]][1]-c.holds[c.moved[0]][1])<1); if(!hit) continue;
   const ns=C.advance(cur.st,hit); ns.past=[]; ns.hist=[ns.pose]; if(seen.has(key(ns))) continue;
-  if(dirty(cur.st,W2,R2)>T) continue; const rN=R(ns,W2); if(!process.env.NOBACK && !back(rN,cur.st,cur.path.length>1)) continue; if(dirty(ns,W2,rN)>T) continue;
+  if(dirty(cur.st,W2,R2)>T) continue; const rN=R(ns,W2); if(!process.env.NOBACK && !back(rN,cur.st,cur.path.length>1||!!process.env.STARTF)) continue; if(dirty(ns,W2,rN)>T) continue;
   if(process.env.PATHCHK) { let ok2=true; for(const p of cur.path.slice(-3,-1)) if(dirty(p,W2)>T){ok2=false;break} if(!ok2) continue }
   kids.push({c:hit,add}) }
  for(const {c,add} of kids){ const st=C.advance(cur.st,c); st.past=[]; st.hist=[st.pose]; const k=key(st); if(seen.has(k)) continue; seen.add(k); open.push({st,add,path:cur.path.slice(-5).concat([st])}) }
