@@ -53,6 +53,7 @@
   // 12-28: 화면(draw.js)과 같은 방법으로 밑창 아래 실제 홀드 윗면에 맞춘 위아래 옮김이 발목이 버티는 범위 안이고, 밑창 아래에 홀드가 2칸 넘게 있어야 한다
   const NOFDO = typeof process !== 'undefined' && process.env && process.env.NOFDO;
   const NOHALF = typeof process !== "undefined" && process.env && process.env.NOHALF;
+  const FST = (typeof process !== 'undefined' && process.env && process.env.FDOSTAT) ? {} : null; function fst(r) { if (FST) FST[r] = (FST[r] || 0) + 1; return false }
   function soleOk(Q, i, h, ox, oy) {
     if (!D.holdProf || !D.shoeSole || !HN) return true;
     const sh = Q.shoes[i], tp = Q.tips[i], V = sh[3], lf = V === 'out' ? !sh[2] : sh[2], sole = D.shoeSole[V === 'tip' ? 'TIP' : V === 'smear' ? 'SMEAR' : 'SHOE'], prof = D.holdProf[hIdx(h)];
@@ -65,26 +66,26 @@
     for (const c0 of sole.cols) { const c = lf ? c0 : sole.w - 1 - c0, ix = xs + c - hx; if (ix >= 0 && ix < prof.length && prof[ix] != null) { cover++; tops.push(hy + prof[ix]) } }
     tops.sort((a, b) => a - b); const K = Math.min(tops.length, Math.min(4, Math.max(3, sole.cols.length - 1))); top = K ? tops[K - 1] : 1e9;   // draw.js와 같게: K칸이 받치는 높이
     // 밑창이 실제로 닿는 칸(가장 높은 윗면에서 1칸 안)이 4칸 이상 (발끝 신발은 3칸) (홀드 모서리에 발끝만 걸치지 않게)
-    if (tops.filter(y => y <= top + 1).length < (typeof process !== "undefined" && process.env && process.env.NEED ? +process.env.NEED : Math.min(4, Math.max(3, sole.cols.length - 1)))) return false;
+    if (tops.filter(y => y <= top + 1).length < (typeof process !== "undefined" && process.env && process.env.NEED ? +process.env.NEED : Math.min(4, Math.max(3, sole.cols.length - 1)))) return fst('s-cover');
     // 12-28: 밑창 아래 홀드가 받치는 높이보다 2칸 넘게 솟은 곳이 있으면 신발이 홀드에 박혀 보인다. 밑창 절반 넘게 홀드 위에 있어야 한다 (발끝만 걸치고 나머지가 허공에 뜨지 않게)
-    if (!NOHALF && K && tops[0] < top - 2) return false;
-    if (!NOHALF && tops.filter(y => y <= top + 1).length < Math.ceil(sole.cols.length / 2)) return false;
+    if (!NOHALF && K && tops[0] < top - 2) return fst('s-bump');
+    if (!NOHALF && tops.filter(y => y <= top + 1).length < Math.ceil(sole.cols.length / 2)) return fst('s-half');
     const dy = top - 1 - (Math.round(oy) + sh[1] + vdy + sole.h - 1);
-    if (!lc) return dy >= -1 && dy <= 3;
-    const nb = sh[1] + 2 + vdy - lc[0]; return dy >= Math.min(-1, 3 - nb) && dy <= (V ? Math.max(3, 9 - nb) : Math.max(Math.min(-1, 3 - nb), 9 - nb));
+    if (!lc) return (dy >= -1 && dy <= 3) || fst('s-dy-nolc');
+    const nb = sh[1] + 2 + vdy - lc[0]; return (dy < Math.min(-1, 3 - nb) ? fst('s-dy-lo') : true) && dy >= Math.min(-1, 3 - nb) && (dy <= (V ? Math.max(3, 9 - nb) : Math.max(Math.min(-1, 3 - nb), 9 - nb)) || fst('s-dy-hi'));
   }
   function footDrawOk(kb, h2, ox, oy, only) {
     const Q = P[kb], LC = Q.legcut, SH = Q.shoes; if (!SH) return true;
     for (const i of (only ? [only] : [1, 3])) {
       const h = h2[i], sh = SH[i], tp = Q.tips[i]; if (!h || !sh || !tp) continue;
-      if (!soleOk(Q, i, h, ox, oy)) return false;
-      const dx = Math.round(h[0] - (tp[0] + ox)), lc = LC && LC[i]; if (Math.abs(dx) > (lc ? 8 : 4)) return false;
+      if (!soleOk(Q, i, h, ox, oy)) return fst('sole' + (LC && LC[i] ? '' : '-nolc'));
+      const dx = Math.round(h[0] - (tp[0] + ox)), lc = LC && LC[i]; if (Math.abs(dx) > (lc ? 8 : 4)) return fst('dx' + (lc ? '' : '-nolc'));
       if (!lc || !D.holdTop || !HN) continue;
       const ht = D.holdTop[hIdx(h)], top = ht ? ht[1] - 11 : 0, dy = Math.round(h[1] + top - (tp[1] - (D.footLift || 0) + oy));
       const V = sh[3], vdy = (V === 'tip' || V === 'smear') ? -1 : 0, nb = sh[1] + 2 + vdy - lc[0];
-      const dyc = Math.max(Math.min(-1, 3 - nb), Math.min((V ? Math.max(3, 9 - nb) : Math.max(Math.min(-1, 3 - nb), 9 - nb)), dy)); if (dyc !== dy) return false;
+      const dyc = Math.max(Math.min(-1, 3 - nb), Math.min((V ? Math.max(3, 9 - nb) : Math.max(Math.min(-1, 3 - nb), 9 - nb)), dy)); if (dyc !== dy) return fst('ankleY');
       const n_ = nb + dy, c0 = lc[1] + (lc[2].length - 1) / 2 + 0.5, a0 = sh[0] + (sh[2] ? 8.5 : 4.5) + 0.5, ex = V ? c0 : c0 + (lc[3] || 0) * n_;
-      if (Math.abs(a0 + dx - ex) > (V ? Math.max(1, n_ - 1) + Math.max(0, (lc[2].length - 6) / 2) : 2)) return false;   // 발목이 정강이 방향에서 꺾이는 자리로는 안 간다 (12-28)
+      if (Math.abs(a0 + dx - ex) > (V ? Math.max(1, n_ - 1) + Math.max(0, (lc[2].length - 6) / 2) : 2)) return fst('ankleX');   // 발목이 정강이 방향에서 꺾이는 자리로는 안 간다 (12-28)
     }
     return true;
   }
@@ -129,13 +130,93 @@
   // 한 번에 손이나 발 하나만 움직인다. 나머지 셋은 지금 잡은 홀드에 그대로 닿아 있어야 한다(손 5px, 발 8px).
   // (예전엔 '두 발 다시 딛기'가 있어서 발 하나를 눌렀는데 두 발이 같이 옮겨 갔다. 이제 없다)
   const NUDGE = []; for (let r = 1; r <= 5; r++) for (const ax of [0, -1, 1, -2, 2, -3, 3]) for (const ay of [r, -r]) if (Math.abs(ax) <= r) NUDGE.push([ax, ay]);
+  // 12-30 (사용자가 고른 방법: 허벅지는 원본 그대로, 정강이·발목·신발만 무릎을 축으로 홀드 쪽으로 굽힌다): 발목 잇는 다리(legcut 있는 발)만.
+  // 무릎 = 끊은 줄 가운데에서 정강이 방향으로 SHIN 위. 무릎 바로 아래 KEEP줄은 그대로, BEND줄에 걸쳐 조금씩 굽는다 (한 점에서 꺾이지 않게)
+  const NOBEND = typeof process !== 'undefined' && process.env && process.env.NOBEND;
+  const SHIN = 26, KEEP = 2.5, BENDL = 6;
+  // 굽힘 [각도(도), 정강이 길이 배율]. 0번은 원본. 각도 작은 것부터 (원본에 가까운 것을 먼저 쓴다)
+  const BV = [[0, 1]]; if (!NOBEND) for (const a of [0, 6, -6, 12, -12, 18, -18]) for (const sc of [1, 0.9, 1.1]) if (a || sc !== 1) BV.push([a, sc]);
+  const BENDS = BV.map((_, i) => i).slice(1);
+  function shinGeo(Q, i) {
+    const lc = Q.legcut && Q.legcut[i]; if (!lc) return null;
+    const C = [lc[1] + (lc[2].length - 1) / 2 + 0.5, lc[0] + 0.5], s = lc[3] || 0, n = Math.hypot(s, 1), d0 = [s / n, 1 / n];
+    return { C, d0, K: [C[0] - SHIN * d0[0], C[1] - SHIN * d0[1]], L: SHIN };
+  }
+  const rot = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
+  // 정강이 한 점 (무릎에서 u만큼 내려가고 옆으로 w) 이 굽힌 뒤 어디로 가는지
+  function bendMap(g, a, u, w, sc) {
+    const d0 = g.d0, K = g.K; sc = sc || 1;
+    if (u <= KEEP) return [K[0] + u * d0[0] - w * d0[1], K[1] + u * d0[1] + w * d0[0]];
+    u = KEEP + (u - KEEP) * sc;
+    const t = Math.min(1, (u - KEEP) / BENDL), ph = a * t, ph2 = t < 1 ? a * t / 2 : a - a * BENDL / (2 * Math.max(u - KEEP, BENDL));
+    const mv = rot(d0, ph2), dd = rot(d0, ph), cx = K[0] + KEEP * d0[0] + (u - KEEP) * mv[0], cy = K[1] + KEEP * d0[1] + (u - KEEP) * mv[1];
+    return [cx - w * dd[1], cy + w * dd[0]];
+  }
+  const BENT = {};
+  function ensureKey(k) { if (!P[k] && k && k.indexOf('~') > 0) { const [b, c] = k.split('~'), [c1, c3] = c.split(',').map(Number); bent(b, c1, c3) } return P[k] }
+  // 굽힌 자세: 기본 자세를 그대로 쓰고 굽힌 발의 끝·신발·끊은 줄만 옮긴다. 그림은 draw.js가 bendImage로 만든다
+  function bent(kb, b1, b3) {
+    if (!b1 && !b3) return kb;
+    const key = kb + '~' + (b1 || 0) + ',' + (b3 || 0); if (P[key]) return key;
+    const Q = P[kb], R = Object.assign({}, Q, { tips: Q.tips.slice(), shoes: Q.shoes ? Q.shoes.slice() : Q.shoes, legcut: Q.legcut.slice(), bend: { base: kb, a: [0, b1 || 0, 0, b3 || 0] } });
+    for (const [i, b] of [[1, b1], [3, b3]]) {
+      if (!b) continue; const g = shinGeo(Q, i); if (!g) return null;
+      const a = BV[b][0] * Math.PI / 180, C2 = bendMap(g, a, g.L, 0, BV[b][1]), dx = C2[0] - g.C[0], dy = C2[1] - g.C[1], e = rot(g.d0, a), lc = Q.legcut[i];
+      R.legcut[i] = [Math.round(C2[1] - 0.5), Math.round(C2[0] - 0.5 - (lc[2].length - 1) / 2), lc[2], e[0] / e[1]];
+      const rx = Math.round(dx), ry = Math.round(dy);
+      R.tips[i] = [Q.tips[i][0] + rx, Q.tips[i][1] + ry]; if (Q.shoes[i]) { const sh = Q.shoes[i].slice(); sh[0] += rx; sh[1] += ry; R.shoes[i] = sh }
+    }
+    P[key] = R; return key;
+  }
+  // 굽힌 그림: 원본 그림(RGBA 바이트) → 새 바이트. 한 도트 한 색, 원본 색만 쓴다 (번짐 없음)
+  function bendImage(src, Wd, Hd, key) {
+    const Q = P[key], B = Q.bend, Q0 = P[B.base], out = new Uint8ClampedArray(src);
+    const op = (x, y) => (y * Wd + x) * 4, alpha = (a, x, y) => x >= 0 && y >= 0 && x < Wd && y < Hd && a[op(x, y) + 3] > 0;
+    for (const i of [1, 3]) {
+      const b = B.a[i]; if (!b) continue; const g = shinGeo(Q0, i), a = BV[b][0] * Math.PI / 180, sc = BV[b][1], K = g.K, d0 = g.d0, n0 = [-d0[1], d0[0]];
+      const mask = [];
+      for (let y = Math.max(0, Math.floor(K[1] - 10)); y < Hd; y++) for (let x = 0; x < Wd; x++) {
+        if (!alpha(src, x, y)) continue; const qx = x + .5 - K[0], qy = y + .5 - K[1], u = qx * d0[0] + qy * d0[1], w = qx * n0[0] + qy * n0[1];
+        if (u > KEEP && u < g.L + 2 && Math.abs(w) <= 8) mask.push([x, y, u, w]);
+      }
+      for (const [x, y] of mask) out.fill(0, op(x, y), op(x, y) + 4);
+      mask.sort((p, q) => p[2] - q[2]);
+      for (const [x, y] of mask) {
+        const o0 = op(x, y);
+        for (const s3x of [1 / 6, .5, 5 / 6]) for (const s3y of [1 / 6, .5, 5 / 6]) {
+          const qx = x + s3x - K[0], qy = y + s3y - K[1], u = qx * d0[0] + qy * d0[1], w = qx * n0[0] + qy * n0[1]; if (u <= KEEP) continue;
+          const p = bendMap(g, a, u, w, sc), X = Math.floor(p[0]), Y = Math.floor(p[1]); if (X < 0 || Y < 0 || X >= Wd || Y >= Hd) continue;
+          const o = op(X, Y); out[o] = src[o0]; out[o + 1] = src[o0 + 1]; out[o + 2] = src[o0 + 2]; out[o + 3] = 255;
+        }
+      }
+      // 무릎 바깥 틈, 들쭉날쭉한 가장자리 (정강이 자리에서만): 빈 칸 둘레가 다리면 둘레에 많은 색으로, 홀로 삐져나온 칸은 뺀 다
+      const C2 = bendMap(g, a, g.L, 0, sc), near = (x, y) => { const vx = C2[0] - K[0], vy = C2[1] - K[1], L2 = vx * vx + vy * vy, t = Math.max(0, Math.min(1, ((x + .5 - K[0]) * vx + (y + .5 - K[1]) * vy) / L2)); return Math.hypot(x + .5 - K[0] - t * vx, y + .5 - K[1] - t * vy) <= 9 };
+      const nb = (x, y) => { const c = []; for (let j = -1; j <= 1; j++) for (let ii = -1; ii <= 1; ii++) if ((ii || j) && alpha(out, x + ii, y + j)) { const o = op(x + ii, y + j); c.push(out[o] << 16 | out[o + 1] << 8 | out[o + 2]) } return c };
+      const x0 = Math.floor(Math.min(K[0], C2[0]) - 12), x1 = Math.ceil(Math.max(K[0], C2[0]) + 12), y0 = Math.floor(K[1] - 4), y1 = Math.ceil(C2[1] + 2);
+      for (let it = 0; it < 2; it++) {
+        const rm = [], add = [];
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          if (x < 0 || y < 0 || x >= Wd || y >= Hd || !near(x, y)) continue; const c = nb(x, y);
+          if (alpha(out, x, y)) { if (c.length <= 2 && y > K[1] + 2) rm.push([x, y]) }
+          else if (c.length >= (Math.hypot(x + .5 - K[0], y + .5 - K[1]) <= 9 ? 5 : 6)) { const cnt = {}; let best = c[0]; for (const v of c) { cnt[v] = (cnt[v] || 0) + 1; if (cnt[v] > cnt[best]) best = v } add.push([x, y, best]) }
+        }
+        for (const [x, y] of rm) out.fill(0, op(x, y), op(x, y) + 4);
+        for (const [x, y, v] of add) { const o = op(x, y); out[o] = v >> 16 & 255; out[o + 1] = v >> 8 & 255; out[o + 2] = v & 255; out[o + 3] = 255 }
+      }
+      // 끝은 가로 한 줄로 (그 아래는 draw.js가 발목·신발을 잇는다): 끊은 줄 아래 정강이 자리는 비우고, 끊은 줄은 원본 끊은 줄 색 그대로
+      const lc = Q.legcut[i], yc = lc[0], l0 = lc[1], cols = lc[2];
+      for (let y = yc; y <= y1 + 2 && y < Hd; y++) for (let x = x0; x <= x1; x++) if (x >= 0 && x < Wd && near(x, y) && y >= yc && Math.hypot(x + .5 - C2[0], y + .5 - C2[1]) < 12) out.fill(0, op(x, y), op(x, y) + 4);
+      for (let k = 0; k < cols.length; k++) { const x = l0 + k; if (x < 0 || x >= Wd) continue; const v = parseInt(cols[k].slice(1), 16), o = op(x, yc); out[o] = v >> 16 & 255; out[o + 1] = v >> 8 & 255; out[o + 2] = v & 255; out[o + 3] = 255 }
+    }
+    return out;
+  }
   // 12-29 (사용자 '중력방향을 생각해 그럼 무게중심이 무너질거아냐 물리엔진부터 구현하자'): 균형 판정.
   // 손발이 홀드 모양마다 받을 수 있는 힘으로 무게중심을 버틸 때만 그 수를 둔다: 옮긴 뒤 네 점(또는 세 점)으로 버티고, 옮기는 동안(그 손발을 뗀 채) 남은 손발로도 버텨야 한다
   const PH = (typeof CLIMB_PHYS !== 'undefined') ? CLIMB_PHYS : (typeof require !== 'undefined' ? require('./phys.js') : null);
   let PHYS = !(typeof process !== 'undefined' && process.env && process.env.NOPHYS);   // 끄면 예전처럼 닿기만 보고 (못 가는 까닭을 알려 줄 때 씀)
   const hKind = h => Math.floor(hIdx(h) / 8);
   function contacts(holds) { return holds.map((h, m) => h ? { p: h, kind: hKind(h), m } : null) }
-  function comOf(k, off) { const c = P[k].com; return c ? [c[0] + off[0], c[1] + off[1]] : null }
+  function comOf(k, off) { ensureKey(k); const c = P[k].com; return c ? [c[0] + off[0], c[1] + off[1]] : null }
   function balOk(st, kb, ox, oy, h2, m) {
     if (!PH || !PHYS) return true;
     const c1 = comOf(kb, [ox, oy]); if (!c1) return true;
@@ -145,8 +226,87 @@
     const c0 = comOf(st.pose, st.off);
     return !!(PH.balance(rest, c1) || (c0 && PH.balance(rest, c0)));       // 몸을 먼저 옮기고 떼거나, 뗀 뒤 옮기거나
   }
-  const DOWN = [6, 12, 6, 12];         // 옮기는 손발이 아래로 내려가도 되는 한도
-  function steps(st, wall0, stopFn) {
+  const DOWN = [6, 12, 6, 12];
+  const FREEDOWN = 80;   // 12-30 사람이 고를 때는 손발을 아래로 되돌려 놓을 수도 있다 (사용자 '왔던 쪽으로 되돌아가기')         // 옮기는 손발이 아래로 내려가도 되는 한도
+  function steps(st, wall0, stopFn) { return TRAV0 ? stepsNew(st, wall0, stopFn) : stepsOld(st, wall0, stopFn) }
+  function stepsNew(st, wall0, stopFn) {
+    ensureKey(st.pose);
+    const out = [], k = st.pose, holds = st.holds;
+    const cx = st.off[0] + 100, cy = st.off[1] + 100;
+    const wall = wall0.length > 16 ? wall0.filter(q => Math.abs(q[0] - cx) < 190 && Math.abs(q[1] - cy) < 200) : wall0;   // 손발이 닿는 곳(몸에서 150px 안) + 홀드 간격만 본다 (12-28 빠르게)
+    const past = FREE ? (st.past || []).slice(-1) : (st.past || []);
+    for (const kb of (GENONLY === 2 ? KEYS_NC : GENONLY ? KEYS_GEN : KEYS)) {
+      if (!runOk(st.hist, kb)) continue;
+      const tb = P[kb].tips;
+      for (let m = 0; m < 4; m++) {
+        if (tb[m] === null) continue;
+        let bad = false, rel = -1;
+        for (let i = 0; i < 4; i++) if (i !== m && ((holds[i] === null) !== (tb[i] === null))) {
+          if (tb[i] === null && P[kb].label === 'flag' && rel < 0 && (i === 1 || i === 3)) rel = i;   // 플래깅: 손을 뻗으며 발 하나를 홀드에서 떼어 옆으로 뻗는다
+          else bad = true;
+        }
+        if (bad) continue;
+        const held = [0, 1, 2, 3].filter(i => i !== m && i !== rel && holds[i] !== null);
+        if (held.length < 2) continue;
+        // 12-30 정강이 굽히기 (사용자가 고른 방법): 몸 위치는 잡은 손으로 맞추고, 디딘 발은 굽힘 가운데 신발이 홀드에 제대로 그려지는 것(원본 먼저)을, 옮기는 발은 굽힘마다 따로 본다
+        const Q0 = P[kb], hands = held.filter(i => i === 0 || i === 2), feet = held.filter(i => i === 1 || i === 3);
+        const flex = i => !!(BENDS.length && Q0.legcut && Q0.legcut[i]);
+        if (!hands.length) continue;   // 손 하나는 늘 홀드에 (균형 판정도 같다)
+        { let far = false;
+          for (let a = 0; a < held.length && !far; a++) for (let b = a + 1; b < held.length; b++) {
+            const i = held[a], j = held[b], slack = (flex(i) ? 12 : 0) + (flex(j) ? 12 : 0);
+            if (hyp((tb[j][0] - tb[i][0]) - (holds[j][0] - holds[i][0]), (tb[j][1] - tb[i][1]) - (holds[j][1] - holds[i][1])) > TOL[i] + TOL[j] + slack) { far = true; break }
+          }
+          if (far) continue; }
+        const old = holds[m]; let tries = 0, nOff = 0; const doneB = new Set();
+        const footOk = (i, code, ox, oy, h2) => { const kk = bent(kb, i === 1 ? code : 0, i === 3 ? code : 0); if (!kk) return false; const t = P[kk].tips[i], h = h2[i];
+          if (Math.abs(t[0] + ox - h[0]) > TOL[i] || !vOk(i, t[1] + oy - h[1], h)) return false; return NOFDO || footDrawOk(kk, h2, ox, oy, i) };
+        // 몸 위치: 잡은 손이 맞는 자리 가운데, 디딘 발(굽히기 전)이 홀드에 가까운 순서로 (손 하나만 잡았을 때도 발이 맞는 자리를 먼저 본다)
+        const offs = fits(tb, holds, hands).map(o => { let fe = 0; for (const i of feet) fe += Math.abs(tb[i][0] + o[1] - holds[i][0]) / 10 + Math.abs(tb[i][1] + o[2] - holds[i][1]) / 6; return [o[0] + fe, o[1], o[2], o[0]] }).sort((p, q) => p[0] - q[0]);
+        for (const [, ox, oy, e] of offs) {   // 가장 잘 맞는 몸 위치부터
+          if (nOff++ > 14) break;
+          // 디딘 발마다 맞는 굽힘
+          const code = [0, 0, 0, 0]; let okF = true;
+          for (const i of feet) { let c = -1; for (const cc of (flex(i) ? BV.map((_, j) => j) : [0])) if (footOk(i, cc, ox, oy, holds)) { c = cc; break } if (c < 0) { okF = false; break } code[i] = c }
+          if (!okF) continue;
+          const mvB = ((m === 1 || m === 3) && flex(m)) ? BV.map((_, j) => j) : [0];
+          for (const bm of mvB) {
+            if (doneB.has(bm)) continue;
+            const cc = code.slice(); if (m === 1 || m === 3) cc[m] = bm;
+            const kv = bent(kb, cc[1], cc[3]); if (!kv) continue; const tbk = P[kv].tips;
+            let nh = [tbk[m][0] + ox, tbk[m][1] + oy];
+            if (old) {
+              const dx = nh[0] - old[0], dy = nh[1] - old[1];
+              if (hyp(dx, dy) < 10 || dy > (FREE ? FREEDOWN : DOWN[m]) || FAR(dx, dy) < 1) continue;
+            }
+            const nh0 = nh, pm = past.map(h => h[m]); nh = placeNew(nh0, m, old, wall, pm);
+            const h2 = holds.slice(); h2[m] = nh; if (rel >= 0) h2[rel] = null;
+            const isF = m === 1 || m === 3;
+            if (!nh || (isF && !NOFDO && !footDrawOk(kv, h2, ox, oy, m))) {
+              // 새로 까는 발 홀드는, 신발 밑창이 홀드 윗면에 붙고 다른 홀드에 겹치지 않는 자리로 조금 옮겨 깐다 (그림이 생길 수 있는 범위 안에서 생성)
+              let okH = null;
+              if (!FIXED && isF && tries++ < 6) {
+                for (const [ax, ay] of NUDGE) { const c0 = [nh0[0] + ax, nh0[1] + ay]; h2[m] = c0; if (!NOFDO && !footDrawOk(kv, h2, ox, oy, m)) continue;
+                  const c = placeNew(c0, m, old, wall, pm); if (!c) continue; if (hyp(c[0] - c0[0], c[1] - c0[1]) >= 1) { h2[m] = c; if (!NOFDO && !footDrawOk(kv, h2, ox, oy, m)) continue } okH = c; break }
+              }
+              if (!okH) continue;
+              h2[m] = okH;
+            }
+            if (isF && FIXED && !vOk(m, tbk[m][1] + oy - h2[m][1], h2[m])) continue;
+            if (!balOk(st, kv, ox, oy, h2, m)) continue;
+            out.push({ pose: kv, off: [ox, oy], holds: h2, moved: [m], err: e + (cc[1] || cc[3] ? 0.05 : 0) });
+            doneB.add(bm);
+            if (stopFn && stopFn(out[out.length - 1])) return out;
+          }
+          if (doneB.size >= mvB.length) break;
+          if (!(m === 1 || m === 3) && doneB.size) break;
+        }
+      }
+    }
+    return out;
+  }
+  // 기본 화면(위로만 오르기)은 예전 그대로 (12-30 정강이 굽히기·되돌아가기는 넓은 벽 시험 화면에서만)
+  function stepsOld(st, wall0, stopFn) {
     const out = [], k = st.pose, holds = st.holds;
     const cx = st.off[0] + 100, cy = st.off[1] + 100;
     const wall = wall0.length > 16 ? wall0.filter(q => Math.abs(q[0] - cx) < 190 && Math.abs(q[1] - cy) < 200) : wall0;   // 손발이 닿는 곳(몸에서 150px 안) + 홀드 간격만 본다 (12-28 빠르게)
@@ -276,7 +436,7 @@
     }
     const out = [];
     const future = (x, d, b) => { if (d === 0) return true; if (b.n-- <= 0) return true; for (const y of steps(x, wall).slice(0, 4)) if (future(advance(x, y), d - 1, b)) return true; return false };
-    const NOFUT = (typeof process !== 'undefined' && process.env && process.env.NOFUT) ? true : false;
+    const NOFUT = (TRAVSCC || (typeof process !== 'undefined' && process.env && process.env.NOFUT)) ? true : false;   // 12-30 넓은 벽은 막다른 곳 표(TRAVSCC)로 거르므로 앞을 내다보지 않는다
     for (const { s } of byHold.values()) if (NOFUT || future(advance(st, s), 3, { n: 40 })) out.push(s);   // 닿으면 다 갈 수 있다. 가서 막히면 그때 길을 열어 준다(rescue)
     FREE = was; TOL = TOL0;
     return out;
@@ -384,6 +544,12 @@
   // 길잡이가 한 수마다 고를 수 있었던 자리도 모두 홀드로 남긴다(그래서 깔린 홀드는 모두 손발이 닿을 수 있는 자리). 사람이 위로 올라가면 화면 밖 위쪽으로 이어서 깐다.
   // 12-30 옆이동 시험 (사용자 '옆으로 못 가'): 옆길 527자리를 미리 다 따라가 보고, 자리마다 왼쪽 끝·오른쪽 끝까지 남은 수를 적어 둔 표 (-1 = 그 끝으로는 못 감)
   const TRAVD = (typeof window !== 'undefined' && window.CLIMB_TRAVD) || (typeof process !== 'undefined' && process.env && process.env.TRAVD ? require(process.env.TRAVD) : null);
+  // 12-30 넓은 벽 (사용자 '왼쪽·오른쪽·위로 자유롭게, 되돌아가기'): 벽 홀드와, 출발 자리에서 갔다가 다시 돌아올 수 있는 자리(잡은 홀드 넷)의 표
+  const TRAVWALL = (typeof window !== 'undefined' && window.CLIMB_TRAVWALL) || (typeof process !== 'undefined' && process.env && process.env.TRAVWALL ? require(process.env.TRAVWALL) : null);
+  const TRAVSCC = (() => { const t = (typeof window !== 'undefined' && window.CLIMB_TRAVSCC) || (typeof process !== 'undefined' && process.env && process.env.TRAVSCC ? require('fs').readFileSync(process.env.TRAVSCC, 'utf8') : null); if (!t) return null; const m = new Map(); for (const p of t.split(',')) { const [k, v] = p.split(':'); m.set(k, v ? v.split('.').map(x => x === '' ? -1 : parseInt(x, 36)) : null) } return m })();
+  function holdsKey(holds) { const s = holds.map(h => h ? h[0] + ',' + h[1] : '-').join('|'); let x = 0x811c9dc5; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0 } return x.toString(36) }
+  function inScc(holds) { return !TRAVSCC || TRAVSCC.has(holdsKey(holds)) }
+  function travDist(holds) { return TRAVSCC ? TRAVSCC.get(holdsKey(holds)) || null : null }   // [왼쪽 끝, 오른쪽 끝, 꼭대기]까지 남은 수
   function travKey(st) { return st.pose + '|' + st.holds.map(h => h ? h[0] + ',' + h[1] : '-').join('|') }
   function travInfo(st) { return TRAVD ? TRAVD[travKey(st)] || null : null }
   function sideEnd(k) { const e = SIDE_END[k]; return { pose: e.pose, off: e.off.slice(), holds: e.holds.map(h => h && h.slice()), hist: [e.pose] } }
@@ -518,9 +684,10 @@
   function start() {
     const k = 'N-arm5-arm5', t = P[k].tips;
     const st = { pose: k, off: [0, 0], holds: t.map(p => [p[0], p[1]]), hist: [k] };
-    const wall = st.holds.map(h => h.slice()); if (!NOSIDE) for (const h of SIDEWALL) if (!wall.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { const c = h.slice(); c.s = 1; wall.push(c) }
+    const SW = TRAVWALL || SIDEWALL;
+    const wall = st.holds.map(h => h.slice()); if (!NOSIDE) for (const h of SW) if (!wall.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { const c = h.slice(); c.s = 1; wall.push(c) }
     return { st, wall };
   }
-  const api = { travInfo, travKey, PH, setPhys: v => { const w = PHYS; PHYS = v; return w }, soleOk, footDrawOk, balOk, contacts, comOf, hKind, planTo, rescue, reachable, makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
+  const api = { travDist, holdsKey, inScc, hasScc: () => !!TRAVSCC, ensureKey, BV, FST, bent, bendImage, shinGeo, BENDS, travInfo, travKey, PH, setPhys: v => { const w = PHYS; PHYS = v; return w }, soleOk, footDrawOk, balOk, contacts, comOf, hKind, planTo, rescue, reachable, makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };
   if (typeof module !== 'undefined') module.exports = api; else root.CLIMB = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

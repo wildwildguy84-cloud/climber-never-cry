@@ -11,6 +11,17 @@
   const SHOE_SMEAR = [".......OOOO...", "......OKKKKO..", ".....ODHHMDDO.", "...OORLLRDMDO.", ".OORLRRRRrDDO.", "ORLRRRRrrrDDDO", "OMRRRRrrrrDDDO", "OSMMRrrrrDDDDO", ".OSSMMDDDDDDDO", "..OOSSSSSSSSSO", "....OOOSSSSSSO", ".......OOOOOO."];   // 큰 홀드에 밑창 넓게 (뒤꿈치 2칸 낮추기)
   function holdIndex(h, n) { const k = (Math.round(h[0]) * 73856093) ^ (Math.round(h[1]) * 19349663); return ((k % n) + n) % n }
   const PEL = [102.6, 99.75];   // 자세 그림 안의 골반 자리
+  // 12-30 정강이 굽힌 자세 그림: 처음 쓸 때 원본 그림에서 한 번 만들어 둔다 (climb.js bendImage)
+  function poseImg(img, k) {
+    let im = img.pose[k]; if (im) return im;
+    const CD = typeof CLIMB_DATA !== 'undefined' ? CLIMB_DATA : root.CLIMB_DATA, Q = CD && CD.poses[k], CL = root.CLIMB || (typeof require !== 'undefined' ? require('./climb.js') : null);
+    if (!Q || !Q.bend || !CL) return null; const b0 = img.pose[Q.bend.base]; if (!b0 || !b0.width) return null;
+    const mk = root.CLIMB_MKCANVAS || ((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c });
+    const c0 = mk(b0.width, b0.height), x0 = c0.getContext('2d'); x0.drawImage(b0, 0, 0);
+    const d = x0.getImageData(0, 0, b0.width, b0.height), o = CL.bendImage(d.data, b0.width, b0.height, k);
+    const c1 = mk(b0.width, b0.height), x1 = c1.getContext('2d'), d1 = x1.createImageData(b0.width, b0.height); d1.data.set(o); x1.putImageData(d1, 0, 0);
+    img.pose[k] = c1; return c1;
+  }
   function draw(ctx, S, img, t) {
     // S: {st, wall, cand, tween:{from:[x,y], to:[x,y], a:0..1}, cam:[x,y]}
     ctx.imageSmoothingEnabled = false;
@@ -44,7 +55,7 @@
     // 사람
     const tw2 = S.tween; let off = S.st.off;
     if (tw2 && tw2.a < 1) { const e = tw2.a * tw2.a * (3 - 2 * tw2.a); off = [tw2.from[0] + (tw2.to[0] - tw2.from[0]) * e, tw2.from[1] + (tw2.to[1] - tw2.from[1]) * e] }
-    const sp = img.pose[S.st.pose];
+    const sp = poseImg(img, S.st.pose);
     // 신발: 그림에 굽지 않고, 딛은 홀드 윗면에 앞꿈치 밑창을 딱 맞춰 그린다(뜨지도 파고들지도 않게). 발목이 조금 떠 있으면 발목을 이어 그린다
     const CD = typeof CLIMB_DATA !== 'undefined' ? CLIMB_DATA : root.CLIMB_DATA; const P = CD && CD.poses[S.st.pose];
     const EO = root.CLIMB_EDITOFF ? root.CLIMB_EDITOFF(S.st.pose) : null;
@@ -125,6 +136,10 @@
         const dx = mir ? (mk.x - mk.c[i] - 1) : (mk.c[i] - mk.x), dy = mk.c[i + 1] - mk.y;
         ctx.fillRect(ev(Math.round(x + dx * 2)), ev(Math.round(y + dy * 2)), 2, 2);
       }
+      // 12-30 이 홀드로 가면 가까워지는 쪽: 왼쪽 ◀, 오른쪽 ▶, 위 ▲ (표시 바깥 위쪽에 작게)
+      if (c.go) { const ax = [x - 21, x + 21, x], ay = [y - 16, y - 16, y - 26];
+        for (let k = 0; k < 3; k++) if (c.go[k]) { const cx = Math.round(ax[k]), cy = Math.round(ay[k]);
+          for (let j = 0; j < 5; j++) for (let i = -j; i <= j; i++) { const px = k === 0 ? cx - 4 + j : k === 1 ? cx + 4 - j : cx + i, py = k === 2 ? cy - 4 + j : cy + i; ctx.fillRect(px, py, 1, 1) } } }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }

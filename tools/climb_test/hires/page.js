@@ -29,12 +29,20 @@
     C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -500, 3000, 1500); C.setFixed(true);
     S = { anim: null, target: null, st: s.st, wall: F.holds, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; plan = []; refresh();
   }
-  // 12-30 옆이동: 왼쪽 끝·오른쪽 끝까지 남은 수 표(C.travInfo)로, 끝에 가까워지는 수만 고른다. 처음 누른 수가 한쪽 길이면 그 뒤로는 그쪽 길만
-  function travStep(st, c) { const me = C.travInfo(st), n = C.travInfo(C.advance(st, c)); if (!me || !n) return null; return { l: me[0] > 0 && n[0] >= 0 && n[0] < me[0], r: me[1] > 0 && n[1] >= 0 && n[1] < me[1] } }
+  // 12-30 넓은 벽 (사용자 '왼쪽·오른쪽·위로 자유롭게, 되돌아가기'): 막다른 곳 표(C.inScc)에 있는 자리로 가는 수만 반짝인다
+  // 12-30 넓은 벽: 되돌아가기 되게 '방금 뗀 홀드' 제한 없이, 막다른 곳 표에 있는 자리로 가는 수만
+  const RCH = st => C.reachable(window.CLIMB_TRAVERSE ? Object.assign({}, st, { past: [] }) : st, F.holds);
+  function travStep() { return null }
+  // 손발을 옮기는 쪽이 왼쪽·오른쪽·위로 보이는데 어느 끝에도 가까워지지 않는 수(그쪽으로 가는 듯하다가 막힘)는 숨긴다.
+  // 남은 수마다 그 수로 실제 가까워지는 쪽(c.go = [왼쪽, 오른쪽, 위])을 표시에 작은 화살로 보여 준다 (그쪽 화살 홀드만 따라가면 끝까지 간다)
   function travCand(st, r) {
-    if (!C.travInfo(st)) return r;
-    const f = r.filter(c => { const k = travStep(st, c); return k && (S.dir < 0 ? k.l : S.dir > 0 ? k.r : (k.l || k.r)) });
-    return f.length ? f : r;
+    if (!C.hasScc()) return r; const d0 = C.travDist(st.holds);
+    const f = r.filter(c => { if (!C.inScc(c.holds)) return false; if (!d0) return true; const d1 = C.travDist(c.holds); if (!d1) return false;
+      c.go = [0, 1, 2].map(k => d0[k] > 0 && d1[k] >= 0 && d1[k] < d0[k]);
+      const m = c.moved[0], dx = c.holds[m][0] - st.holds[m][0], dy = c.holds[m][1] - st.holds[m][1];
+      const k = (Math.abs(dx) >= Math.abs(dy)) ? (dx < -10 ? 0 : dx > 10 ? 1 : -1) : (dy < -10 ? 2 : -1);
+      return k < 0 || d0[k] <= 0 || c.go.some(Boolean) });
+    return f.length ? f : r.filter(c => C.inScc(c.holds));
   }
   function refresh() {
     busy = true;
@@ -42,7 +50,7 @@
       F.keep = S.st.holds; setView(); if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 300) C.extendField(F, S.st.off[1] - 1300, 150, 120);   // 길이 바로 위에서 끊길 때만 누를 때 깐다 (평소엔 아래 쉬는 동안)
       S.wall = F.holds;
       S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
-      const R0 = C.reachable(S.st, F.holds);
+      const t0r = performance.now(); const R0 = RCH(S.st); (window.__rt = window.__rt || []).push(performance.now() - t0r);
       if (window.CLIMB_TRAVERSE) S.cand = travCand(S.st, R0);   // 12-30 옆이동 시험 (사용자 '옆으로 못 가'): 갈 수 있는 수 가운데, 왼쪽 끝이나 오른쪽 끝까지 이어지는 수만 반짝인다 (막다른 곳으로 가는 수는 안 보임)
       if (!R0.length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
       busy = false; hud();
@@ -67,14 +75,13 @@
     const fr = C.betweenFrames(S.st, c);   // 다리 드는 중 → 몸 일으키는 중 (원본 자세 그림, 손은 홀드에)
     const arrive = performance.now() + (fr.length ? fr.length * BTW_MS : 220);   // 손이 홀드에 닿는 때
     S.grab = Object.assign({}, S.grab); for (const m of c.moved) if (m === 0 || m === 2) S.grab[m] = arrive;
-    if (window.CLIMB_TRAVERSE && !S.dir) { const k = travStep(S.st, c); if (k && k.l !== k.r) S.dir = k.l ? -1 : 1 }
     S.st = C.advance(S.st, c); S.cand = []; S.denyN = 0; moves++;
     if (fr.length) { S.anim = { frames: fr, t0: performance.now() }; S.tween = null }
     else { S.anim = null; S.tween = { from, to: c.off.slice(), a: 0 } }
     // 손발이 홀드에 닿으면 몸무게가 실려 살짝(2도트) 내려앉았다가 버틴다
     S.settle = performance.now() + (fr.length ? fr.length * BTW_MS : 220);
     const lab = C.label(c.pose); toastMsg = NAME[lab] || ''; toastT = performance.now();
-    if (window.CLIMB_TRAVERSE) { const e = C.travInfo(S.st); if (e && (e[0] === 0 || e[1] === 0)) { toastMsg = (e[0] === 0 ? '왼쪽' : '오른쪽') + ' 끝까지 왔어요! 다시를 누르면 처음부터'; toastT = performance.now() + 2500 } }
+    if (window.CLIMB_TRAVERSE) { const e = C.travDist(S.st.holds); if (e && (e[0] === 0 || e[1] === 0 || e[2] === 0)) { toastMsg = (e[0] === 0 ? '왼쪽 끝' : e[1] === 0 ? '오른쪽 끝' : '꼭대기') + '까지 왔어요!'; toastT = performance.now() + 2500 } }
     refresh();
   }
   function toWorld(px, py) {
@@ -89,7 +96,7 @@
   function say(msg) { toastMsg = msg; toastT = performance.now() }
   function goTo(hold) {
     if (S.st.holds.some(h => h && Math.hypot(h[0] - hold[0], h[1] - hold[1]) < 1)) { say('이미 잡고 있는 홀드예요'); return }
-    const all = C.reachable(S.st, F.holds), ok = window.CLIMB_TRAVERSE ? travCand(S.st, all) : all;
+    const all = RCH(S.st), ok = window.CLIMB_TRAVERSE ? travCand(S.st, all) : all;
     const go = ok.filter(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1));
     if (!go.length && window.CLIMB_TRAVERSE && all.some(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1))) { S.deny = { h: hold, t0: performance.now() }; say('그 홀드로 가면 길이 막혀요. 반짝이는 홀드를 골라요'); return }
     if (go.length) { pick(go[0]); return }
@@ -97,11 +104,11 @@
     const body = [S.st.off[0] + 102, S.st.off[1] + 100], d = Math.hypot(hold[0] - body[0], hold[1] - body[1]);
     S.denyN = (S.denyN || 0) + 1;
     if (S.denyN >= 2) {   // 두 번 연달아 못 가면 지금 손발이 닿는 홀드를 반짝여 알려 준다 (없으면 길을 열어 준다)
-      const r0 = C.reachable(S.st, F.holds), r = window.CLIMB_TRAVERSE ? travCand(S.st, r0) : r0; S.cand = r.length ? r : C.rescue(S.st, F.holds, Math.random).cand;
+      const r0 = RCH(S.st), r = window.CLIMB_TRAVERSE ? travCand(S.st, r0) : r0; S.cand = r.length ? r : C.rescue(S.st, F.holds, Math.random).cand;
       say('손발이 닿는 홀드가 반짝여요'); return;
     }
     // 12-29: 닿기는 하는데 균형을 못 잡는 수면 그렇다고 알려 준다
-    let fall = false; if (d <= 170) { const w = C.setPhys(false); try { fall = C.reachable(S.st, F.holds).some(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1)) } finally { C.setPhys(w) } }
+    let fall = false; if (d <= 170) { const w = C.setPhys(false); try { fall = RCH(S.st).some(c => c.moved.some(m => Math.hypot(c.holds[m][0] - hold[0], c.holds[m][1] - hold[1]) < 1)) } finally { C.setPhys(w) } }
     say(fall ? '닿긴 하는데 무게중심이 무너져서 떨어져요' : d > 170 ? '너무 멀어요. 손발이 닿는 홀드를 골라요' : '지금 자세로는 손이나 발이 닿지 않아요');
   }
   cv.addEventListener('pointerdown', e => {
@@ -118,6 +125,14 @@
     if ((S.tween && S.tween.a < 1) || S.anim) return;   // 움직이는 중에는 다음 동작을 받지 않는다
     goTo(hold);
   });
+  // 12-30 검수용 (주소에 ?auto=왼쪽0·오른쪽1·위2 순서, 예: ?auto=0:40,1:80): 화면이 스스로 화살표 쪽 홀드를 눌러 가며, 걸린 시간·막힌 횟수를 제목에 적는다. 보통 화면에는 없음
+  { const q = new URLSearchParams(location.search).get('auto'); if (q) { const plan = q.split(',').map(p => p.split(':').map(Number)); let done = 0, empty = 0, minx = 0, maxx = 0, miny = 0;
+    setInterval(() => { if (!S || busy || S.anim || (S.tween && S.tween.a < 1)) return; let acc = 0, K = -1; for (const [k, n] of plan) { acc += n; if (done < acc) { K = k; break } }
+      const rt = (window.__rt || []).slice().sort((a, b) => a - b), med = rt.length ? Math.round(rt[rt.length >> 1]) : 0, mx = rt.length ? Math.round(rt[rt.length - 1]) : 0;
+      document.title = 'auto ' + done + ' x' + Math.round(S.st.off[0]) + ' y' + Math.round(S.st.off[1]) + ' [' + Math.round(minx) + ',' + Math.round(maxx) + ',' + Math.round(miny) + '] empty' + empty + ' ms' + med + '/' + mx + (K < 0 ? ' DONE' : '');
+      if (K < 0) return; if (!S.cand.length) { empty++; return }
+      const a = S.cand.filter(c => c.go && c.go[K]), pool = a.length ? a : S.cand; pick(pool[Math.floor(Math.random() * pool.length)]); done++;
+      minx = Math.min(minx, S.st.off[0]); maxx = Math.max(maxx, S.st.off[0]); miny = Math.min(miny, S.st.off[1]) }, 450) } }
   document.getElementById('reset').onclick = reset;
   // 12-29 확인용 '균형 보기' (기본 꺼짐): 무게중심(노란 점, 아래로 중력 선), 손발마다 홀드가 밀어 주는 힘(초록 화살, 길이 = 힘 크기), 힘을 못 받는 손발(빨간 X)
   let BAL = false; { const b = document.getElementById('bal'); if (b) b.onclick = () => { BAL = !BAL; b.textContent = BAL ? '균형 끄기' : '균형 보기' } }
