@@ -35,7 +35,9 @@
       F.keep = S.st.holds; setView(); if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 300) C.extendField(F, S.st.off[1] - 1300, 150, 120);   // 길이 바로 위에서 끊길 때만 누를 때 깐다 (평소엔 아래 쉬는 동안)
       S.wall = F.holds;
       S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
-      if (!C.reachable(S.st, F.holds).length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
+      const R0 = C.reachable(S.st, F.holds);
+      if (window.CLIMB_TRAVERSE) S.cand = R0;   // 12-30 옆이동 시험 (사용자 '가능한 홀드 표시해, 죄다 못 가네'): 지금 손이나 발 하나로 실제로 갈 수 있는 홀드만 늘 반짝인다 (누르면 그대로 간다)
+      if (!R0.length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
       busy = false; hud();
     }, 0);
   }
