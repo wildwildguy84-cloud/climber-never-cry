@@ -17,14 +17,14 @@ global.CLIMB_DATA = require(dir + '/data_node.js'); const D = CLIMB_DATA, C = re
   // 손 그림이 다 읽히게 한 번 그려 둔다
   Dr.draw(warm.getContext('2d'), { st, wall: F.holds, cand: [], cam: [0, 0] }, img, 100000); await new Promise(r => setTimeout(r, 300));
   while (moves < N) {
-    let r = C.reachable(st, F.holds); if (!r.length) r = C.rescue(st, F.holds, rnd).cand; if (!r.length) break; const c = process.env.UP && rnd() < 0.7 ? r.slice().sort((a, b) => a.off[1] - b.off[1])[0] : r[Math.floor(rnd() * r.length)];
+    let r = C.reachable(st, F.holds); if (!r.length) r = C.rescue(st, F.holds, rnd).cand; if (!r.length) break; const SD = +(process.env.SIDEDIR || 0); global.__seen = global.__seen || new Set(); const c = SD ? (r.slice().sort((a, b) => SD * (b.off[0] - a.off[0])).find(x => !__seen.has(x.pose + x.off + x.holds)) || r[0]) : process.env.UP && rnd() < 0.7 ? r.slice().sort((a, b) => a.off[1] - b.off[1])[0] : r[Math.floor(rnd() * r.length)]; if (SD) __seen.add(c.pose + c.off + c.holds);   // 12-29 SIDEDIR=-1/1: 옆길을 따라 옆으로
     const fr = C.betweenFrames(st, c), st2 = C.advance(st, c), cam = [c.off[0] + Dr.PEL[0], c.off[1] + Dr.PEL[1] - 40], foot = c.moved.some(m => m === 1 || m === 3);
     const seq = [['전', { st, wall: F.holds, cand: [], cam }]];
     for (const f of fr) { const hs = st2.holds.slice(); if (f.free != null) hs[f.free] = null; seq.push(['사이' + (f.free != null ? '(발' + f.free + ' 공중)' : ''), { st: Object.assign({}, st2, { pose: f.pose, off: f.off, holds: hs }), wall: F.holds, cand: [], cam, snapOff: f.off }]) }
     if (!fr.length) for (const a of [0, 0.5, 1]) seq.push(['밀림' + a, { st: st2, wall: F.holds, cand: [], cam, tween: { from: st.off, to: c.off, a } }]);
     for (const dy of [4, 2]) seq.push(['내려앉음' + dy, { st: Object.assign({}, st2, { off: [st2.off[0], st2.off[1] + dy] }), wall: F.holds, cand: [], cam, snapOff: st2.off }]); seq.push(['후', { st: st2, wall: F.holds, cand: [], cam }]);
     const cvs = seq.map(([tag, S]) => [tag, render(S, `${moves}:${tag}`)]);
-    if (foot && shots.length < +(process.env.ROWS || 6) && (!process.env.FILTER || new RegExp(process.env.FILTER).test(st.pose + ' ' + st2.pose + ' ' + fr.map(f => f.pose).join(' ')))) shots.push(cvs);
+    if ((foot || process.env.ALL) && (moves % +(process.env.EVERY || 1) === 0) && shots.length < +(process.env.ROWS || 6) && (!process.env.FILTER || new RegExp(process.env.FILTER).test(st.pose + ' ' + st2.pose + ' ' + fr.map(f => f.pose).join(' ')))) shots.push(cvs);
     st = st2; moves++;
   }
   // 발을 움직인 수(사이 프레임 있는 것) 6개: 줄마다 한 수, 칸마다 한 프레임 (아래 몸 쪽)

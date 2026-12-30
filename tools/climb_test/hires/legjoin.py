@@ -9,6 +9,21 @@ from PIL import Image
 SRC = sys.argv[1]
 s = open(SRC).read().strip(); d = json.loads(s[len('const CLIMB_DATA='):].rstrip(';'))
 BASE = {1: (135, 164), 3: (59, 163)}; BASE_F = {1: (132, 163), 3: (56, 164)}
+# 12-29 (사용자 '왼쪽으로도 이동하고 오른쪽으로도 이동하게'): 기본 자세(N·R·L) 좌우 반전(-f)을 만든다. 다리 조합 자세의 -f와 같은 방법 (combo2.py).
+# 오른쪽으로 가는 길은 찾아지는데 왼쪽은 막혀서: 기본 자세는 R·L이 서로 꼭 거울이 아니다 (들어 올린 발 높이가 7칸 다름)
+def _dec0(u): return np.array(Image.open(io.BytesIO(base64.b64decode(u.split(',', 1)[1]))).convert('RGBA'))
+def _uri0(a):
+    b = io.BytesIO(); Image.fromarray(a, 'RGBA').save(b, 'PNG', optimize=True); return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+_W = 205; _mir = 0
+def _hw(x):
+    fr = d['handImg'].get(('L' if x[2] else 'R') + str(x[3])); return _dec0(fr[0]).shape[1] if fr else 0
+for _k in [k for k in d['poses'] if k[:2] in ('N-', 'R-', 'L-') and not k.endswith('-f') and (k + '-f') not in d['poses']]:
+    p = d['poses'][_k]; q = json.loads(json.dumps(p)); t = p['tips']
+    q['tips'] = [[_W - t[2][0], t[2][1]] if t[2] else None, [_W - t[3][0], t[3][1]] if t[3] else None, [_W - t[0][0], t[0][1]] if t[0] else None, [_W - t[1][0], t[1][1]] if t[1] else None]
+    sh = p['shoes']; f = lambda x: [_W - x[0] - 14, x[1], not x[2]] + x[3:] if x else None; q['shoes'] = [None, f(sh[3]), None, f(sh[1])]
+    hd = p.get('hands') or [None] * 4; g = lambda x: [_W - x[0] - _hw(x), x[1], not x[2], x[3]] if x else None; q['hands'] = [g(hd[2]), None, g(hd[0]), None]
+    q['mirror'] = True; d['poses'][_k + '-f'] = q; d['img'][_k + '-f'] = _uri0(_dec0(d['img'][_k])[:, ::-1].copy()); _mir += 1
+print('mirror base', _mir)
 LEGC = {(247,184,133),(250,205,150),(236,159,117),(248,218,180),(204,120,100),(218,176,152),(236,151,99),(245,231,211),(157,74,66),
         (79,52,47),(41,17,18),(42,17,30),(108,83,69),(157,118,100),(73,59,71),(88,83,90),(42,41,42),(64,62,66),(38,31,55),(194,110,74),(184,86,46)}
 def dec(u): return np.array(Image.open(io.BytesIO(base64.b64decode(u.split(',', 1)[1]))).convert('RGBA'))
@@ -106,7 +121,8 @@ for k, p in d['poses'].items():
         pa = k.split('+')[0].split('-')
         if len(pa) >= 3:
             src = 'N-' + pa[1] + '-' + pa[2] + ('-f' if k.endswith('-f') else '')
-            for want, (x0b, x1b) in (((k.startswith('R-') and pa[2] == 'arm2'), (118, 148)), ((k.startswith('L-') and pa[1] == 'arm2'), (62, 94))):
+            _fx = (lambda a_, b_: (205 - b_, 205 - a_)) if k.endswith('-f') else (lambda a_, b_: (a_, b_))   # 좌우 반전 자세는 팔꿈치 자리도 반전
+            for want, (x0b, x1b) in (((k.startswith('R-') and pa[2] == 'arm2'), _fx(118, 148)), ((k.startswith('L-') and pa[1] == 'arm2'), _fx(62, 94))):
                 if want and src in d['img']:
                     b = dec(d['img'][src])
                     for y in range(60, 84):
@@ -120,7 +136,8 @@ for k, p in d['poses'].items():
         if not sh: continue
         # 12-28 (폰 '엉덩이'): 무릎을 몸 앞으로 접은 L(왼발)·R(오른발) 자세는 원본에 정강이가 없고 무릎 밑이 엉덩이와 이어져 있다.
         # 끊으면 무릎이 몸에서 떨어지고 엉덩이가 파여서, 원본 그대로 두고 신발만 무릎 밑에 그린다
-        if (k.startswith('L-') and m == 3) or (k.startswith('R-') and m == 1): continue
+        _hid = {'L-': 3, 'R-': 1}.get(k[:2]); _hid = (4 - _hid if _hid and k.endswith('-f') else _hid)   # 좌우 반전 자세는 접은 다리도 반대쪽
+        if _hid == m: continue
         c = cut(a, sh, other=ank(4 - m))
         if c: lc[m] = c; stat['cut'] += 1
         else: stat['nocut'] += 1
