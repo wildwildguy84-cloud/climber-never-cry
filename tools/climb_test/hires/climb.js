@@ -227,7 +227,7 @@
     return !!(PH.balance(rest, c1) || (c0 && PH.balance(rest, c0)));       // 몸을 먼저 옮기고 떼거나, 뗀 뒤 옮기거나
   }
   const DOWN = [6, 12, 6, 12];
-  const FREEDOWN = 80;
+  const FREEDOWN = +((typeof process !== 'undefined' && process.env && process.env.FREEDOWN) || (TRAV0 ? 130 : 80));   // 12-30 넓은 벽: 올라간 만큼 내려올 수 있게 (높이 딛기 111을 되돌리려면 80으로는 모자람)
   const HY = [-3, 4];   // 12-30 넓은 벽: 잡은 손이 홀드에 붙어 보이는 범위 (도트). 옆으로는 홀드 폭에 맞춰: 주먹(약 8도트)이 홀드 위에 다 얹히게
   function htOf(h) { const pr = D.holdProf && D.holdProf[hIdx(h)]; if (!pr) return [0, 3]; const xs = pr.map((v, i) => v == null ? -1 : i).filter(i => i >= 0), a = xs[0], b = xs[xs.length - 1]; return [(a + b + 1) / 2 - 15, Math.max(2, Math.round((b - a + 1) / 2 - 4))] }   // [홀드 그림 가운데 - 홀드 자리, 허용]   // 12-30 사람이 고를 때는 손발을 아래로 되돌려 놓을 수도 있다 (사용자 '왔던 쪽으로 되돌아가기')         // 옮기는 손발이 아래로 내려가도 되는 한도
   function steps(st, wall0, stopFn) { return TRAV0 ? stepsNew(st, wall0, stopFn) : stepsOld(st, wall0, stopFn) }

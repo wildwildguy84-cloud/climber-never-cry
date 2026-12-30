@@ -17,8 +17,8 @@ global.CLIMB_DATA = require(dir + '/data_node.js'); const D = CLIMB_DATA, C = re
   // 손 그림이 다 읽히게 한 번 그려 둔다
   Dr.draw(warm.getContext('2d'), { st, wall: F.holds, cand: [], cam: [0, 0] }, img, 100000); await new Promise(r => setTimeout(r, 300));
   while (moves < N) {
-    const R0 = C.reachable(Object.assign({}, st, { past: [] }), F.holds), d0 = C.travDist(st.holds);
-    let r = R0.filter(c => { if (!C.inScc(c.holds)) return false; if (!d0) return true; const d1 = C.travDist(c.holds); if (!d1) return false; c.go = [0, 1, 2].map(k => d0[k] > 0 && d1[k] >= 0 && d1[k] < d0[k]); const m = c.moved[0], dx = c.holds[m][0] - st.holds[m][0], dy = c.holds[m][1] - st.holds[m][1]; const k = (Math.abs(dx) >= Math.abs(dy)) ? (dx < -10 ? 0 : dx > 10 ? 1 : -1) : (dy < -10 ? 2 : -1); return k < 0 || d0[k] <= 0 || c.go.some(Boolean) });
+    const R0 = C.reachable(Object.assign({}, st, { past: [] }), F.holds), d0 = C.travDist(st.holds, st.pose);
+    let r = R0.filter(c => { if (!C.inScc(c.holds, c.pose)) return false; if (!d0) return true; const d1 = C.travDist(c.holds, c.pose); if (!d1) return false; c.go = [0, 1, 2].map(k => d0[k] > 0 && d1[k] >= 0 && d1[k] < d0[k]); const m = c.moved[0], dx = c.holds[m][0] - st.holds[m][0], dy = c.holds[m][1] - st.holds[m][1]; const k = (Math.abs(dx) >= Math.abs(dy)) ? (dx < -10 ? 0 : dx > 10 ? 1 : -1) : (dy < -10 ? 2 : -1); return k < 0 || d0[k] <= 0 || c.go.some(Boolean) });
     if (!r.length) { stat.empty = (stat.empty || 0) + 1; break }
     const plan = (process.env.PLAN || '0:60,1:120,2:60,0:60').split(',').map(p => p.split(':').map(Number)); let acc = 0, K = -1; for (const [k, n] of plan) { acc += n; if (moves < acc) { K = k; break } }
     const ar = K >= 0 ? r.filter(x => x.go && x.go[K]) : []; const c = (ar.length ? ar : r)[Math.floor(rnd() * (ar.length ? ar : r).length)];
