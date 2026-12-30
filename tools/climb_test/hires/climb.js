@@ -227,7 +227,9 @@
     return !!(PH.balance(rest, c1) || (c0 && PH.balance(rest, c0)));       // 몸을 먼저 옮기고 떼거나, 뗀 뒤 옮기거나
   }
   const DOWN = [6, 12, 6, 12];
-  const FREEDOWN = 80;   // 12-30 사람이 고를 때는 손발을 아래로 되돌려 놓을 수도 있다 (사용자 '왔던 쪽으로 되돌아가기')         // 옮기는 손발이 아래로 내려가도 되는 한도
+  const FREEDOWN = 80;
+  const HY = [-3, 4];   // 12-30 넓은 벽: 잡은 손이 홀드에 붙어 보이는 범위 (도트). 옆으로는 홀드 폭에 맞춰: 주먹(약 8도트)이 홀드 위에 다 얹히게
+  function htOf(h) { const pr = D.holdProf && D.holdProf[hIdx(h)]; if (!pr) return [0, 3]; const xs = pr.map((v, i) => v == null ? -1 : i).filter(i => i >= 0), a = xs[0], b = xs[xs.length - 1]; return [(a + b + 1) / 2 - 15, Math.max(2, Math.round((b - a + 1) / 2 - 4))] }   // [홀드 그림 가운데 - 홀드 자리, 허용]   // 12-30 사람이 고를 때는 손발을 아래로 되돌려 놓을 수도 있다 (사용자 '왔던 쪽으로 되돌아가기')         // 옮기는 손발이 아래로 내려가도 되는 한도
   function steps(st, wall0, stopFn) { return TRAV0 ? stepsNew(st, wall0, stopFn) : stepsOld(st, wall0, stopFn) }
   function stepsNew(st, wall0, stopFn) {
     ensureKey(st.pose);
@@ -238,6 +240,7 @@
     for (const kb of (GENONLY === 2 ? KEYS_NC : GENONLY ? KEYS_GEN : KEYS)) {
       if (!runOk(st.hist, kb)) continue;
       const tb = P[kb].tips;
+      { const hd = P[kb].hands; if (hd && ((tb[0] && !hd[0]) || (tb[2] && !hd[2]))) continue; }   // 12-30 (폰 영상: 손이 홀드에 안 붙음) 주먹을 가슴 앞에 든 팔(arm1)은 끝점이 머리께라 홀드를 잡은 그림이 안 된다. 넓은 벽에서는 손이 늘 홀드에 있으니 뺀다
       for (let m = 0; m < 4; m++) {
         if (tb[m] === null) continue;
         let bad = false, rel = -1;
@@ -262,7 +265,9 @@
         const footOk = (i, code, ox, oy, h2) => { const kk = bent(kb, i === 1 ? code : 0, i === 3 ? code : 0); if (!kk) return false; const t = P[kk].tips[i], h = h2[i];
           if (Math.abs(t[0] + ox - h[0]) > TOL[i] || !vOk(i, t[1] + oy - h[1], h)) return false; return NOFDO || footDrawOk(kk, h2, ox, oy, i) };
         // 몸 위치: 잡은 손이 맞는 자리 가운데, 디딘 발(굽히기 전)이 홀드에 가까운 순서로 (손 하나만 잡았을 때도 발이 맞는 자리를 먼저 본다)
-        const offs = fits(tb, holds, hands).map(o => { let fe = 0; for (const i of feet) fe += Math.abs(tb[i][0] + o[1] - holds[i][0]) / 10 + Math.abs(tb[i][1] + o[2] - holds[i][1]) / 6; return [o[0] + fe, o[1], o[2], o[0]] }).sort((p, q) => p[0] - q[0]);
+        // 12-30 (폰 영상: 손이 홀드에서 떠 있음): 잡은 손은 홀드에서 옆으로 HT도트, 위아래 HY 안에서만
+        const handOk = (i, t, ox, oy, h) => { const q = htOf(h), dy = t[1] + oy - h[1]; return Math.abs(t[0] + ox - h[0] - q[0]) <= q[1] && dy >= HY[0] && dy <= HY[1] };
+        const offs = fits(tb, holds, hands).filter(o => hands.every(i => handOk(i, tb[i], o[1], o[2], holds[i]))).map(o => { let fe = 0; for (const i of feet) fe += Math.abs(tb[i][0] + o[1] - holds[i][0]) / 10 + Math.abs(tb[i][1] + o[2] - holds[i][1]) / 6; return [o[0] + fe, o[1], o[2], o[0]] }).sort((p, q) => p[0] - q[0]);
         for (const [, ox, oy, e] of offs) {   // 가장 잘 맞는 몸 위치부터
           if (nOff++ > 14) break;
           // 디딘 발마다 맞는 굽힘
@@ -280,6 +285,7 @@
               if (hyp(dx, dy) < 10 || dy > (FREE ? FREEDOWN : DOWN[m]) || FAR(dx, dy) < 1) continue;
             }
             const nh0 = nh, pm = past.map(h => h[m]); nh = placeNew(nh0, m, old, wall, pm);
+            if (nh && (m === 0 || m === 2) && !handOk(m, tbk[m], ox, oy, nh)) continue;
             const h2 = holds.slice(); h2[m] = nh; if (rel >= 0) h2[rel] = null;
             const isF = m === 1 || m === 3;
             if (!nh || (isF && !NOFDO && !footDrawOk(kv, h2, ox, oy, m))) {
@@ -547,9 +553,9 @@
   // 12-30 넓은 벽 (사용자 '왼쪽·오른쪽·위로 자유롭게, 되돌아가기'): 벽 홀드와, 출발 자리에서 갔다가 다시 돌아올 수 있는 자리(잡은 홀드 넷)의 표
   const TRAVWALL = (typeof window !== 'undefined' && window.CLIMB_TRAVWALL) || (typeof process !== 'undefined' && process.env && process.env.TRAVWALL ? require(process.env.TRAVWALL) : null);
   const TRAVSCC = (() => { const t = (typeof window !== 'undefined' && window.CLIMB_TRAVSCC) || (typeof process !== 'undefined' && process.env && process.env.TRAVSCC ? require('fs').readFileSync(process.env.TRAVSCC, 'utf8') : null); if (!t) return null; const m = new Map(); for (const p of t.split(',')) { const [k, v] = p.split(':'); m.set(k, v ? v.split('.').map(x => x === '' ? -1 : parseInt(x, 36)) : null) } return m })();
-  function holdsKey(holds) { const s = holds.map(h => h ? h[0] + ',' + h[1] : '-').join('|'); let x = 0x811c9dc5; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0 } return x.toString(36) }
-  function inScc(holds) { return !TRAVSCC || TRAVSCC.has(holdsKey(holds)) }
-  function travDist(holds) { return TRAVSCC ? TRAVSCC.get(holdsKey(holds)) || null : null }   // [왼쪽 끝, 오른쪽 끝, 꼭대기]까지 남은 수
+  function holdsKey(holds, pose) { const s = (pose ? pose.split('~')[0] + '#' : '') + holds.map(h => h ? h[0] + ',' + h[1] : '-').join('|'); let x = 0x811c9dc5; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0 } return x.toString(36) }
+  function inScc(holds, pose) { return !TRAVSCC || TRAVSCC.has(holdsKey(holds, pose)) }
+  function travDist(holds, pose) { return TRAVSCC ? TRAVSCC.get(holdsKey(holds, pose)) || null : null }   // [왼쪽 끝, 오른쪽 끝, 꼭대기]까지 남은 수
   function travKey(st) { return st.pose + '|' + st.holds.map(h => h ? h[0] + ',' + h[1] : '-').join('|') }
   function travInfo(st) { return TRAVD ? TRAVD[travKey(st)] || null : null }
   function sideEnd(k) { const e = SIDE_END[k]; return { pose: e.pose, off: e.off.slice(), holds: e.holds.map(h => h && h.slice()), hist: [e.pose] } }
@@ -685,7 +691,7 @@
     const k = 'N-arm5-arm5', t = P[k].tips;
     const st = { pose: k, off: [0, 0], holds: t.map(p => [p[0], p[1]]), hist: [k] };
     const SW = TRAVWALL || SIDEWALL;
-    const wall = st.holds.map(h => h.slice()); if (!NOSIDE) for (const h of SW) if (!wall.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { const c = h.slice(); c.s = 1; wall.push(c) }
+    const wall = st.holds.map(h => { const c = h.slice(); if (TRAVWALL) c.s = 1; return c }); if (!NOSIDE) for (const h of SW) if (!wall.some(q => hyp(q[0] - h[0], q[1] - h[1]) < 1)) { const c = h.slice(); c.s = 1; wall.push(c) }
     return { st, wall };
   }
   const api = { travDist, holdsKey, inScc, hasScc: () => !!TRAVSCC, ensureKey, BV, FST, bent, bendImage, shinGeo, BENDS, travInfo, travKey, PH, setPhys: v => { const w = PHYS; PHYS = v; return w }, soleOk, footDrawOk, balOk, contacts, comOf, hKind, planTo, rescue, reachable, makeField, extendField, setFixed: v => { FIXED = v }, betweenFrames, newHolds, P, KEYS, start, steps, choices, advance, wallWith, FAR, label, isBase, img: D.img, holdImgs: D.holds };

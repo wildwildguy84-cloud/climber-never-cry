@@ -36,13 +36,15 @@
   // 손발을 옮기는 쪽이 왼쪽·오른쪽·위로 보이는데 어느 끝에도 가까워지지 않는 수(그쪽으로 가는 듯하다가 막힘)는 숨긴다.
   // 남은 수마다 그 수로 실제 가까워지는 쪽(c.go = [왼쪽, 오른쪽, 위])을 표시에 작은 화살로 보여 준다 (그쪽 화살 홀드만 따라가면 끝까지 간다)
   function travCand(st, r) {
-    if (!C.hasScc()) return r; const d0 = C.travDist(st.holds);
-    const f = r.filter(c => { if (!C.inScc(c.holds)) return false; if (!d0) return true; const d1 = C.travDist(c.holds); if (!d1) return false;
+    if (!C.hasScc()) return r; const d0 = C.travDist(st.holds, st.pose);
+    const f = r.filter(c => { if (!C.inScc(c.holds, c.pose)) return false; if (!d0) return true; const d1 = C.travDist(c.holds, c.pose); if (!d1) return false;
       c.go = [0, 1, 2].map(k => d0[k] > 0 && d1[k] >= 0 && d1[k] < d0[k]);
       const m = c.moved[0], dx = c.holds[m][0] - st.holds[m][0], dy = c.holds[m][1] - st.holds[m][1];
       const k = (Math.abs(dx) >= Math.abs(dy)) ? (dx < -10 ? 0 : dx > 10 ? 1 : -1) : (dy < -10 ? 2 : -1);
       return k < 0 || d0[k] <= 0 || c.go.some(Boolean) });
-    return f.length ? f : r.filter(c => C.inScc(c.holds));
+    // 12-30 (폰 영상: 손만 왔다 갔다 맴돎): 왼쪽 끝·오른쪽 끝·꼭대기 가운데 어디든 실제로 가까워지는 수만 (되돌아가기도 반대쪽 끝에 가까워지는 수라 남는다)
+    const g = f.filter(c => !c.go || c.go.some(Boolean));
+    return g.length ? g : f.length ? f : r.filter(c => C.inScc(c.holds, c.pose));
   }
   function refresh() {
     busy = true;
@@ -81,7 +83,7 @@
     // 손발이 홀드에 닿으면 몸무게가 실려 살짝(2도트) 내려앉았다가 버틴다
     S.settle = performance.now() + (fr.length ? fr.length * BTW_MS : 220);
     const lab = C.label(c.pose); toastMsg = NAME[lab] || ''; toastT = performance.now();
-    if (window.CLIMB_TRAVERSE) { const e = C.travDist(S.st.holds); if (e && (e[0] === 0 || e[1] === 0 || e[2] === 0)) { toastMsg = (e[0] === 0 ? '왼쪽 끝' : e[1] === 0 ? '오른쪽 끝' : '꼭대기') + '까지 왔어요!'; toastT = performance.now() + 2500 } }
+    if (window.CLIMB_TRAVERSE) { const e = C.travDist(S.st.holds, S.st.pose); if (e && (e[0] === 0 || e[1] === 0 || e[2] === 0)) { toastMsg = (e[0] === 0 ? '왼쪽 끝' : e[1] === 0 ? '오른쪽 끝' : '꼭대기') + '까지 왔어요!'; toastT = performance.now() + 2500 } }
     refresh();
   }
   function toWorld(px, py) {

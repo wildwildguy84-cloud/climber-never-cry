@@ -12,6 +12,18 @@
   function holdIndex(h, n) { const k = (Math.round(h[0]) * 73856093) ^ (Math.round(h[1]) * 19349663); return ((k % n) + n) % n }
   const PEL = [102.6, 99.75];   // 자세 그림 안의 골반 자리
   // 12-30 정강이 굽힌 자세 그림: 처음 쓸 때 원본 그림에서 한 번 만들어 둔다 (climb.js bendImage)
+  // 12-30 홀드 그림의 바깥 테두리 (한 도트 바깥), 홀드마다 한 번 계산해 둔다
+  const HOL = {};
+  function holdOutline(im, idx) {
+    if (HOL[idx]) return HOL[idx]; if (!im || !im.width) return null;
+    const mk = root.CLIMB_MKCANVAS || ((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c });
+    const W0 = im.width, H0 = im.height, c = mk(W0, H0), x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, W0, H0).data;
+    const a = (i, j) => i >= 0 && j >= 0 && i < W0 && j < H0 && d[(j * W0 + i) * 4 + 3] > 0, p = []; let x0 = 99, x1 = -1, y0 = 99, y1 = -1;
+    for (let j = -1; j <= H0; j++) for (let i = -1; i <= W0; i++) if (!a(i, j) && (a(i + 1, j) || a(i - 1, j) || a(i, j + 1) || a(i, j - 1))) { p.push(i, j); x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j) }
+    return HOL[idx] = { p, x0, x1, y0, y1 };
+  }
+  const ICON_HAND = ['.o.o.o..', 'oxoxoxo.', 'oxoxoxoo', 'oxxxxxox', 'oxxxxxxo', '.oxxxxo.', '..oxxo..', '...oo...'];
+  const ICON_FOOT = ['oo.o.o..', 'xxoxoxo.', 'oo.o.o..', '.oooo...', 'oxxxxo..', 'oxxxxo..', '.oxxo...', '..oo....'];
   function poseImg(img, k) {
     let im = img.pose[k]; if (im) return im;
     const CD = typeof CLIMB_DATA !== 'undefined' ? CLIMB_DATA : root.CLIMB_DATA, Q = CD && CD.poses[k], CL = root.CLIMB || (typeof require !== 'undefined' ? require('./climb.js') : null);
@@ -42,6 +54,18 @@
     }
     // 고를 수 있는 홀드: 은색 테두리가 깜빡인다 (2픽셀 도트)
     const blink = (Math.floor(t / 260) % 2) === 0;
+    // 12-30 (폰 영상: 표시가 크고 겹쳐 캐릭터를 덮음): 고를 수 있는 홀드는 그 홀드 테두리만 반짝이고, 왼쪽 위에 작은 손·발 아이콘.
+    // 사람보다 먼저 그려 몸을 덮지 않는다. 화살(◀ ▶ ▲)은 그 홀드로 가면 가까워지는 쪽, 홀드 바로 옆에 작게
+    for (const c of S.cand) for (const m of c.moved) {
+      const h = c.holds[m], idx = holdIndex(h, img.holds.length), ol = holdOutline(img.holds[idx], idx); if (!ol) continue;
+      const x0 = sx(h[0]) - 15, y0 = sy(h[1]) - 11; ctx.fillStyle = blink ? '#f5e7d3' : '#cfbfb4';
+      for (let i = 0; i < ol.p.length; i += 2) ctx.fillRect(x0 + ol.p[i], y0 + ol.p[i + 1], 1, 1);
+      const ic = (m === 0 || m === 2) ? ICON_HAND : ICON_FOOT, mir = (m === 1 || m === 2), ix = x0 + ol.x0 - ic[0].length - 1, iy = y0 + ol.y0 - ic.length + 2;
+      for (let j = 0; j < ic.length; j++) for (let i = 0; i < ic[j].length; i++) { const ch = ic[j][mir ? ic[j].length - 1 - i : i]; if (ch === '.') continue; ctx.fillStyle = ch === 'o' ? '#1d1a22' : (blink ? '#f5e7d3' : '#cfbfb4'); ctx.fillRect(ix + i, iy + j, 1, 1) }
+      if (c.go) { ctx.fillStyle = blink ? '#f5e7d3' : '#cfbfb4'; const cy = y0 + ((ol.y0 + ol.y1) >> 1), cx = x0 + ((ol.x0 + ol.x1) >> 1);
+        const tri = (px, py, k) => { for (let j = 0; j < 4; j++) for (let i = -j; i <= j; i++) { if (k === 0) ctx.fillRect(px + j, py + i, 1, 1); else if (k === 1) ctx.fillRect(px - j, py + i, 1, 1); else ctx.fillRect(px + i, py + j, 1, 1) } };
+        if (c.go[0]) tri(x0 + ol.x0 - 6, cy, 0); if (c.go[1]) tri(x0 + ol.x1 + 6, cy, 1); if (c.go[2]) tri(cx, y0 + ol.y0 - 6, 2); }
+    }
     // 찍은 홀드(가는 중): 금색 테두리
     if (S.target) {
       const h = S.target, x = sx(h[0]), y = sy(h[1]) + 4; ctx.fillStyle = (Math.floor(t / 200) % 2) ? '#f2c14e' : '#c99a2e';
@@ -127,19 +151,6 @@
       const f = el < 0 ? 0 : 5;
       const fr = CD.handImg[(hd[2] ? 'L' : 'R') + hd[3]]; if (!fr) continue;
       const im = handIm(fr[f]); if (im) ctx.drawImage(im, hx + hd[0], hy + hd[1]);
-    }
-    // 12-30 (사용자 '손은 손 모양으로, 발은 발 모양으로 동그라미'): 손으로 잡을 홀드는 손바닥, 발로 디딜 홀드는 발바닥 테두리. 오른손·오른발은 좌우를 뒤집는다. 몸에 가리지 않게 사람 위에 그린다
-    for (const c of S.cand) for (const m of c.moved) {
-      const h = c.holds[m], x = sx(h[0]), y = sy(h[1]) + 4, mk = (m === 0 || m === 2) ? MARK_HAND : MARK_FOOT, mir = (m === 1 || m === 2);
-      ctx.fillStyle = blink ? '#f5e7d3' : '#cfbfb4';
-      for (let i = 0; i < mk.c.length; i += 2) {
-        const dx = mir ? (mk.x - mk.c[i] - 1) : (mk.c[i] - mk.x), dy = mk.c[i + 1] - mk.y;
-        ctx.fillRect(ev(Math.round(x + dx * 2)), ev(Math.round(y + dy * 2)), 2, 2);
-      }
-      // 12-30 이 홀드로 가면 가까워지는 쪽: 왼쪽 ◀, 오른쪽 ▶, 위 ▲ (표시 바깥 위쪽에 작게)
-      if (c.go) { const ax = [x - 21, x + 21, x], ay = [y - 16, y - 16, y - 26];
-        for (let k = 0; k < 3; k++) if (c.go[k]) { const cx = Math.round(ax[k]), cy = Math.round(ay[k]);
-          for (let j = 0; j < 5; j++) for (let i = -j; i <= j; i++) { const px = k === 0 ? cx - 4 + j : k === 1 ? cx + 4 - j : cx + i, py = k === 2 ? cy - 4 + j : cy + i; ctx.fillRect(px, py, 1, 1) } } }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }

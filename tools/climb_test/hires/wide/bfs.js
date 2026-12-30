@@ -4,7 +4,7 @@ if(!isMainThread){ process.env.NOFUT='1'; global.CLIMB_DATA=require("/home/claud
  const W=JSON.parse(fs.readFileSync(workerData.wall)).map(h=>{const c=[h[0],h[1]]; if(h[2]) c.s=1; return c}); C.setFixed(true);
  parentPort.on('message', sts=>{ const out=[]; for(const st of sts){ const r=C.reachable({pose:st.pose,off:st.off,holds:st.holds,hist:[st.pose],past:[]},W); out.push(r.map(c=>({pose:c.pose,off:c.off,holds:c.holds,m:c.moved[0],h:c.holds[c.moved[0]]}))) } parentPort.postMessage(out) }); return }
 const wall=process.argv[2], outf=process.argv[3], MAX=+(process.env.MAX||60000);
-const key=st=>st.holds.map(h=>h?h[0]+','+h[1]:'-').join('|');
+const key=st=>st.pose.split('~')[0]+'#'+st.holds.map(h=>h?h[0]+','+h[1]:'-').join('|');
 global.CLIMB_DATA=require("/home/claude/hires/data_node.js"); process.env.NOFUT='1'; const C=require("/home/claude/hires/climb.js"); const s=C.start();
 const nodes=new Map(), q=[]; const add=st=>{ const k=key(st); if(!nodes.has(k)){ nodes.set(k,{st:{pose:st.pose,off:st.off,holds:st.holds},nb:null}); q.push(k) } return k };
 add(s.st); let qi=0; const ws=[...Array(4)].map(()=>new Worker(__filename,{workerData:{wall}})); const t0=Date.now(); let busy=0;
