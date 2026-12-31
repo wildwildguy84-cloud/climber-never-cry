@@ -48,9 +48,9 @@
     const show = new Set(f.filter(c => c.vk >= 0 ? c.go[c.vk] : c.go.some(Boolean)));
     for (let k = 0; k < 4; k++) { if (!(d0[k] > 0)) continue; const p = f.filter(c => c.go[k]); if (p.length && !p.some(c => show.has(c) && c.vk === k)) for (const c of p) show.add(c) }
     let g = f.filter(c => show.has(c));
-    // 맴돌기 끊기: 지금 자리가 최근 10수 안에 왔던 자리면, 최근 10수 안의 자리로 가는 수는 (다른 수가 남을 때만) 잠깐 뺀다
-    const here = C.holdsKey(st.holds, st.pose), rec = travHist.slice(-11, -1);
-    if (travHist[travHist.length - 1] === here && rec.includes(here)) { const R = new Set(rec), h = g.filter(c => !R.has(C.holdsKey(c.holds, c.pose))); if (h.length) g = h }
+    const here = C.holdsKey(st.holds, st.pose), rec = travHist.slice(-31, -1);
+    // 맴돌면(지금 자리가 최근 30수 안에 왔던 자리면) 가장 오래 안 간 자리(안 가 본 자리 먼저)로 가는 수만 보여 준다 (돌던 고리를 빠져나오게)
+    if (travHist[travHist.length - 1] === here && rec.includes(here)) { const last = c => travHist.lastIndexOf(C.holdsKey(c.holds, c.pose), travHist.length - 2); const mn = Math.min(...g.map(last)); g = g.filter(c => last(c) === mn) }
     return g.length ? g : f.length ? f : r;
   }
   var travHist = [];
@@ -61,7 +61,7 @@
       S.wall = F.holds;
       S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
       const t0r = performance.now(); const R0 = RCH(S.st); (window.__rt = window.__rt || []).push(performance.now() - t0r);
-      if (window.CLIMB_TRAVERSE) { travHist.push(C.holdsKey(S.st.holds, S.st.pose)); if (travHist.length > 40) travHist.shift(); S.cand = travCand(S.st, R0) }   // 12-30 옆이동 시험 (사용자 '옆으로 못 가'): 갈 수 있는 수 가운데, 왼쪽 끝이나 오른쪽 끝까지 이어지는 수만 반짝인다 (막다른 곳으로 가는 수는 안 보임)
+      if (window.CLIMB_TRAVERSE) { travHist.push(C.holdsKey(S.st.holds, S.st.pose)); if (travHist.length > 80) travHist.shift(); S.cand = travCand(S.st, R0) }   // 12-30 옆이동 시험 (사용자 '옆으로 못 가'): 갈 수 있는 수 가운데, 왼쪽 끝이나 오른쪽 끝까지 이어지는 수만 반짝인다 (막다른 곳으로 가는 수는 안 보임)
       if (!R0.length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
       busy = false; hud();
     }, 0);
