@@ -92,7 +92,7 @@
     // 손발이 홀드에 닿으면 몸무게가 실려 살짝(2도트) 내려앉았다가 버틴다
     S.settle = performance.now() + (fr.length ? fr.length * BTW_MS : 220);
     const lab = C.label(c.pose); toastMsg = NAME[lab] || ''; toastT = performance.now();
-    if (window.CLIMB_TRAVERSE) { const e = C.travDist(S.st.holds, S.st.pose); if (e && (e[0] === 0 || e[1] === 0 || e[2] === 0)) { toastMsg = (e[0] === 0 ? '왼쪽 끝' : e[1] === 0 ? '오른쪽 끝' : '꼭대기') + '까지 왔어요!'; toastT = performance.now() + 2500 } }
+    if (window.CLIMB_TRAVERSE && !window.CLIMB_DEMO) { const e = C.travDist(S.st.holds, S.st.pose); if (e && (e[0] === 0 || e[1] === 0 || e[2] === 0)) { toastMsg = (e[0] === 0 ? '왼쪽 끝' : e[1] === 0 ? '오른쪽 끝' : '꼭대기') + '까지 왔어요!'; toastT = performance.now() + 2500 } }
     refresh();
   }
   function toWorld(px, py) {
@@ -214,8 +214,9 @@
   // 위 버튼으로 동작을 고르고, 끝까지 가면 처음부터 다시 한다. 홀드는 그대로, 손발 하나씩만 움직인다 (게임과 같은 그림·같은 사이 프레임)
   if (window.CLIMB_DEMO) {
     let di = -1, dk = 0, holdT = 0; const box = document.createElement('div'); box.id = 'demo';
-    box.style.cssText = 'position:absolute;top:44px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 8px;z-index:5';
-    const play = i => { const d = CLIMB_DEMO[i]; di = i; dk = 0; holdT = 0;
+    box.style.cssText = 'position:absolute;top:40px;left:0;right:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 10px;z-index:5;max-width:420px;margin:0 auto';
+    for (const id of ['reset', 'bal', 'h']) { const e = document.getElementById(id); if (e) e.style.display = 'none' } setTimeout(() => { for (const b of document.querySelectorAll('button')) if (b.textContent === '관리') b.style.display = 'none' }, 500);
+    const play = i => { const d = CLIMB_DEMO[i]; di = i; dk = 0; holdT = 0; for (const q of d.seq) C.ensureKey(q.pose);
       F.holds = d.wall.map(h => { const c = [h[0], h[1]]; c.s = 1; return c }); F.walkers = []; S.wall = F.holds;
       const s0 = d.seq[0]; S.st = { pose: s0.pose, off: s0.off.slice(), holds: s0.holds.map(h => h && h.slice()), hist: [s0.pose], past: [] };
       S.cam = [S.st.off[0] + Dr.PEL[0], S.st.off[1] + Dr.PEL[1]]; S.anim = null; S.tween = null; S.cand = []; S.grab = {}; moves = 0;
@@ -227,7 +228,8 @@
     setInterval(() => { if (di < 0) { if (S && !busy) play(0); return } if (!S || busy || S.anim || (S.tween && S.tween.a < 1)) return;
       const d = CLIMB_DEMO[di]; if (dk + 1 >= d.seq.length) { if (!holdT) holdT = performance.now(); else if (performance.now() - holdT > 1500) play(di); return }
       const nx = d.seq[dk + 1], m = [0, 1, 2, 3].filter(i => { const a = S.st.holds[i], b = nx.holds[i]; return !((!a && !b) || (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1)) });
-      pick({ pose: nx.pose, off: nx.off, holds: nx.holds, moved: m }); dk++ }, 650);
+      const same = c => c.pose === nx.pose && c.holds.every((h, k) => (!h && !nx.holds[k]) || (h && nx.holds[k] && Math.hypot(h[0] - nx.holds[k][0], h[1] - nx.holds[k][1]) < 1));
+      const c = C.reachable(S.st, F.holds).find(same) || { pose: nx.pose, off: nx.off, holds: nx.holds, moved: m }; pick(c); dk++ }, 650);
   }
   const wait = setInterval(() => { if (!loading) { clearInterval(wait); const el = document.getElementById('toast'); el.textContent = '벽에 홀드를 까는 중…'; el.style.opacity = 1; setTimeout(reset, 30) } }, 30);
   requestAnimationFrame(frame);
