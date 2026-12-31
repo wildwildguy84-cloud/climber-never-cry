@@ -57,6 +57,7 @@
   function refresh() {
     busy = true;
     setTimeout(() => {
+      if (window.CLIMB_DEMO) { F.keep = S.st.holds; setView(); S.wall = F.holds; S.cand = []; busy = false; hud(); return }   // 12-31 동작 시안: 표시 없이 정해진 수만
       F.keep = S.st.holds; setView(); if (Math.min(...F.walkers.map(w => w.st.off[1])) > S.st.off[1] - 300) C.extendField(F, S.st.off[1] - 1300, 150, 120);   // 길이 바로 위에서 끊길 때만 누를 때 깐다 (평소엔 아래 쉬는 동안)
       S.wall = F.holds;
       S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
@@ -208,6 +209,25 @@
       el.textContent = toastMsg; el.style.opacity = tt < 900 ? 1 : 0;
     }
     requestAnimationFrame(frame);
+  }
+  // 12-31 옆이동 동작 시안 (사용자 '좌우로 붙어서 이동하는 모션도 여러개 만들어 시안보여주고'): 동작마다 그 동작만으로 깐 짧은 옆길에서 스스로 왼쪽·오른쪽으로 간다.
+  // 위 버튼으로 동작을 고르고, 끝까지 가면 처음부터 다시 한다. 홀드는 그대로, 손발 하나씩만 움직인다 (게임과 같은 그림·같은 사이 프레임)
+  if (window.CLIMB_DEMO) {
+    let di = -1, dk = 0, holdT = 0; const box = document.createElement('div'); box.id = 'demo';
+    box.style.cssText = 'position:absolute;top:44px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 8px;z-index:5';
+    const play = i => { const d = CLIMB_DEMO[i]; di = i; dk = 0; holdT = 0;
+      F.holds = d.wall.map(h => { const c = [h[0], h[1]]; c.s = 1; return c }); F.walkers = []; S.wall = F.holds;
+      const s0 = d.seq[0]; S.st = { pose: s0.pose, off: s0.off.slice(), holds: s0.holds.map(h => h && h.slice()), hist: [s0.pose], past: [] };
+      S.cam = [S.st.off[0] + Dr.PEL[0], S.st.off[1] + Dr.PEL[1]]; S.anim = null; S.tween = null; S.cand = []; S.grab = {}; moves = 0;
+      for (const [j, b] of [...box.children].entries()) b.style.background = j === i ? '#f5e7d3' : '#2a2338', b.style.color = j === i ? '#1a1626' : '#f5e7d3';
+      toastMsg = d.name; toastT = performance.now() + 1500; hud() };
+    CLIMB_DEMO.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d.btn; b.style.cssText = 'font:700 13px system-ui;padding:6px 8px;border:1px solid #f5e7d3;border-radius:6px'; b.onclick = () => play(i); box.appendChild(b) });
+    document.getElementById('wrap').appendChild(box);
+    window.__demo = { play, get k() { return dk }, get i() { return di } };
+    setInterval(() => { if (di < 0) { if (S && !busy) play(0); return } if (!S || busy || S.anim || (S.tween && S.tween.a < 1)) return;
+      const d = CLIMB_DEMO[di]; if (dk + 1 >= d.seq.length) { if (!holdT) holdT = performance.now(); else if (performance.now() - holdT > 1500) play(di); return }
+      const nx = d.seq[dk + 1], m = [0, 1, 2, 3].filter(i => { const a = S.st.holds[i], b = nx.holds[i]; return !((!a && !b) || (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1)) });
+      pick({ pose: nx.pose, off: nx.off, holds: nx.holds, moved: m }); dk++ }, 650);
   }
   const wait = setInterval(() => { if (!loading) { clearInterval(wait); const el = document.getElementById('toast'); el.textContent = '벽에 홀드를 까는 중…'; el.style.opacity = 1; setTimeout(reset, 30) } }, 30);
   requestAnimationFrame(frame);
