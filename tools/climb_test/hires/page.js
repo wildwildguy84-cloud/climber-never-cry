@@ -225,7 +225,8 @@
     CLIMB_DEMO.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d.btn; b.style.cssText = 'font:700 13px system-ui;padding:6px 8px;border:1px solid #f5e7d3;border-radius:6px'; b.onclick = () => play(i); box.appendChild(b) });
     document.getElementById('wrap').appendChild(box);
     window.__demo = { play, get k() { return dk }, get i() { return di } };
-    setInterval(() => { if (di < 0) { if (S && !busy) play(0); return } if (!S || busy || S.anim || (S.tween && S.tween.a < 1)) return;
+    const dbg = new URLSearchParams(location.search).has('dbg'); if (dbg) window.addEventListener('error', e => { document.title = 'ERR ' + e.message });
+    setInterval(() => { if (dbg) document.title = 'demo ' + di + ' ' + dk + ' busy' + busy + ' anim' + !!S.anim + ' tw' + (S.tween ? S.tween.a.toFixed(2) : '-'); if (di < 0) { if (S && !busy) play(0); return } if (!S || busy || S.anim || (S.tween && S.tween.a < 1)) return;
       const d = CLIMB_DEMO[di]; if (dk + 1 >= d.seq.length) { if (!holdT) holdT = performance.now(); else if (performance.now() - holdT > 1500) play(di); return }
       const nx = d.seq[dk + 1], m = [0, 1, 2, 3].filter(i => { const a = S.st.holds[i], b = nx.holds[i]; return !((!a && !b) || (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1)) });
       const same = c => c.pose === nx.pose && c.holds.every((h, k) => (!h && !nx.holds[k]) || (h && nx.holds[k] && Math.hypot(h[0] - nx.holds[k][0], h[1] - nx.holds[k][1]) < 1));
