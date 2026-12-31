@@ -13,7 +13,7 @@
     if (!vctx) return; fit(); vctx.imageSmoothingEnabled = false; vctx.fillStyle = '#1a1626'; vctx.fillRect(0, 0, cv.width, cv.height);
     vctx.drawImage(buf, VIEW.ox, VIEW.oy, Dr.W / Dr.Z * VIEW.d, Dr.H / Dr.Z * VIEW.d);
   }
-  window.__climbView = { buf, VIEW, cv };
+  window.__climbView = { buf, VIEW, cv }; window.__climbS = () => ({ S, F, moves });   // 검수용 (폰 흉내 터치 시험이 지금 상태를 읽는다)
   const img = { pose: {}, holds: [], wall: null, holdTop: (window.CLIMB_DATA && CLIMB_DATA.holdTop) || null }; let loading = 0;
   function load(src, cb) { loading++; const im = new Image(); im.onload = () => { loading--; cb(im) }; im.src = src }
   for (const k of C.KEYS) load(C.img[k], im => img.pose[k] = im);
@@ -27,6 +27,7 @@
   function reset() {
     const s = C.start();
     C.setFixed(false); F = C.makeField(s.st, s.wall, Math.random); C.extendField(F, -500, 3000, 1500); C.setFixed(true);
+    if (typeof travHist !== 'undefined') travHist.length = 0;
     S = { anim: null, target: null, st: s.st, wall: F.holds, cand: [], tween: null, cam: [s.st.off[0] + Dr.PEL[0], s.st.off[1] + Dr.PEL[1]] }; moves = 0; plan = []; refresh();
   }
   // 12-30 넓은 벽 (사용자 '왼쪽·오른쪽·위로 자유롭게, 되돌아가기'): 막다른 곳 표(C.inScc)에 있는 자리로 가는 수만 반짝인다
@@ -35,17 +36,24 @@
   function travStep() { return null }
   // 손발을 옮기는 쪽이 왼쪽·오른쪽·위로 보이는데 어느 끝에도 가까워지지 않는 수(그쪽으로 가는 듯하다가 막힘)는 숨긴다.
   // 남은 수마다 그 수로 실제 가까워지는 쪽(c.go = [왼쪽, 오른쪽, 위])을 표시에 작은 화살로 보여 준다 (그쪽 화살 홀드만 따라가면 끝까지 간다)
+  // 12-31 (사용자 폰: '처음에만 잠깐 되고 그다음에 동작 반복이고 이동은 안된'): 보이는 쪽 = 실제로 가는 쪽.
+  // 손발이 위로 가 보이는 홀드는 실제로 꼭대기에, 아래로는 바닥에, 왼쪽은 왼쪽 끝에, 오른쪽은 오른쪽 끝에 가까워질 때만 반짝인다.
+  // 어느 끝으로 가는 수 가운데 그쪽으로 보이는 게 하나도 없을 때만, 그 끝에 실제로 가까워지는 수를 (그쪽 화살과 함께) 보여 준다.
+  // c.go = [왼쪽, 오른쪽, 위, 아래] 끝에 실제로 가까워지는가. 화살은 앞의 셋만 그린다.
   function travCand(st, r) {
-    if (!C.hasScc()) return r; const d0 = C.travDist(st.holds, st.pose);
-    const f = r.filter(c => { if (!C.inScc(c.holds, c.pose)) return false; if (!d0) return true; const d1 = C.travDist(c.holds, c.pose); if (!d1) return false;
-      c.go = [0, 1, 2].map(k => d0[k] > 0 && d1[k] >= 0 && d1[k] < d0[k]);
-      const m = c.moved[0], dx = c.holds[m][0] - st.holds[m][0], dy = c.holds[m][1] - st.holds[m][1];
-      const k = (Math.abs(dx) >= Math.abs(dy)) ? (dx < -10 ? 0 : dx > 10 ? 1 : -1) : (dy < -10 ? 2 : -1);
-      return k < 0 || d0[k] <= 0 || c.go.some(Boolean) });
-    // 12-30 (폰 영상: 손만 왔다 갔다 맴돎): 왼쪽 끝·오른쪽 끝·꼭대기 가운데 어디든 실제로 가까워지는 수만 (되돌아가기도 반대쪽 끝에 가까워지는 수라 남는다)
-    const g = f.filter(c => !c.go || c.go.some(Boolean));
-    return g.length ? g : f.length ? f : r.filter(c => C.inScc(c.holds, c.pose));
+    if (!C.hasScc()) return r; const f = r.filter(c => C.inScc(c.holds, c.pose)); const d0 = C.travDist(st.holds, st.pose); if (!d0) return f.length ? f : r;
+    for (const c of f) { const d1 = C.travDist(c.holds, c.pose); c.go = d1 ? [0, 1, 2, 3].map(k => d0[k] > 0 && d1[k] >= 0 && d1[k] < d0[k]) : [false, false, false, false];
+      const m = c.moved[0], dx = c.holds[m][0] - st.holds[m][0], dy = c.holds[m][1] - st.holds[m][1];   // 보이는 쪽 = 더 많이 가는 축 하나 (12px 넘을 때)
+      c.vk = Math.abs(dx) >= Math.abs(dy) ? (dx < -12 ? 0 : dx > 12 ? 1 : -1) : (dy < -12 ? 2 : dy > 12 ? 3 : -1) }
+    const show = new Set(f.filter(c => c.vk >= 0 ? c.go[c.vk] : c.go.some(Boolean)));
+    for (let k = 0; k < 4; k++) { if (!(d0[k] > 0)) continue; const p = f.filter(c => c.go[k]); if (p.length && !p.some(c => show.has(c) && c.vk === k)) for (const c of p) show.add(c) }
+    let g = f.filter(c => show.has(c));
+    // 맴돌기 끊기: 지금 자리가 최근 10수 안에 왔던 자리면, 최근 10수 안의 자리로 가는 수는 (다른 수가 남을 때만) 잠깐 뺀다
+    const here = C.holdsKey(st.holds, st.pose), rec = travHist.slice(-11, -1);
+    if (travHist[travHist.length - 1] === here && rec.includes(here)) { const R = new Set(rec), h = g.filter(c => !R.has(C.holdsKey(c.holds, c.pose))); if (h.length) g = h }
+    return g.length ? g : f.length ? f : r;
   }
+  var travHist = [];
   function refresh() {
     busy = true;
     setTimeout(() => {
@@ -53,7 +61,7 @@
       S.wall = F.holds;
       S.cand = [];   // 반짝이는 표시 없이, 벽의 아무 홀드나 찍는다
       const t0r = performance.now(); const R0 = RCH(S.st); (window.__rt = window.__rt || []).push(performance.now() - t0r);
-      if (window.CLIMB_TRAVERSE) S.cand = travCand(S.st, R0);   // 12-30 옆이동 시험 (사용자 '옆으로 못 가'): 갈 수 있는 수 가운데, 왼쪽 끝이나 오른쪽 끝까지 이어지는 수만 반짝인다 (막다른 곳으로 가는 수는 안 보임)
+      if (window.CLIMB_TRAVERSE) { travHist.push(C.holdsKey(S.st.holds, S.st.pose)); if (travHist.length > 40) travHist.shift(); S.cand = travCand(S.st, R0) }   // 12-30 옆이동 시험 (사용자 '옆으로 못 가'): 갈 수 있는 수 가운데, 왼쪽 끝이나 오른쪽 끝까지 이어지는 수만 반짝인다 (막다른 곳으로 가는 수는 안 보임)
       if (!R0.length) S.cand = C.rescue(S.st, F.holds, Math.random).cand;   // 갈 곳이 아예 없을 때만: 되돌아가기·조금 먼 홀드·새 홀드를 보여 준다
       busy = false; hud();
     }, 0);
@@ -127,6 +135,21 @@
     if ((S.tween && S.tween.a < 1) || S.anim) return;   // 움직이는 중에는 다음 동작을 받지 않는다
     goTo(hold);
   });
+  // 12-31 검수용 폰 흉내 (주소에 ?tap=U:100,D:100 처럼 위U·아래D·왼쪽L·오른쪽R 차례와 수): 사용자처럼 가고 싶은 쪽으로 가장 많이 가 보이는 반짝이는 홀드를,
+  // 그 홀드가 화면에 있는 자리에 손가락 터치(pointerType touch)로 누른다. 그쪽으로 보이는 홀드가 없으면 그쪽 화살 홀드, 그것도 없으면 아무거나. 제목에 지나온 범위를 적는다. 보통 화면에는 없음
+  { const q = new URLSearchParams(location.search).get('tap'); if (q) { const plan = q.split(',').map(p => p.split(':')); let done = 0, empty = 0, minx = 0, maxx = 0, miny = 0, r0 = 7; const rnd = () => (r0 = (r0 * 16807) % 2147483647) / 2147483647;
+    const toScreen = (wx, wy) => { const r = cv.getBoundingClientRect(); const cx = Dr.ev(Math.round(S.cam[0])), cy = Dr.ev(Math.round(S.cam[1])); const x = (wx - cx) * Dr.Z + Dr.W / 2, y = (wy - cy + 4) * Dr.Z + Dr.H * 0.6;
+      if (vctx) { const dx = x / Dr.Z * VIEW.d + VIEW.ox, dy = y / Dr.Z * VIEW.d + VIEW.oy; return [r.left + dx * r.width / cv.width, r.top + dy * r.height / cv.height] } return [r.left + x / Dr.W * r.width, r.top + y / Dr.H * r.height] };
+    setInterval(() => { if (!S || busy || S.anim || (S.tween && S.tween.a < 1)) return; let acc = 0, D = null; for (const [k, n] of plan) { acc += +n; if (done < acc) { D = k; break } }
+      document.title = 'tap ' + done + ' x' + Math.round(S.st.off[0]) + ' y' + Math.round(S.st.off[1]) + ' [' + Math.round(minx) + ',' + Math.round(maxx) + ',' + Math.round(miny) + '] empty' + empty + ' shown' + S.cand.length + (D ? '' : ' DONE');
+      if (!D) return; if (!S.cand.length) { empty++; return }
+      const sc = c => { const m = c.moved[0], dx = c.holds[m][0] - S.st.holds[m][0], dy = c.holds[m][1] - S.st.holds[m][1]; return D === 'U' ? -dy : D === 'D' ? dy : D === 'L' ? -dx : dx };
+      const v = S.cand.map(sc), mx = Math.max(...v), KI = { L: 0, R: 1, U: 2, D: 3 }[D], ar = S.cand.filter(c => c.go && c.go[KI]);
+      const dom = c => { const m = c.moved[0], dx = c.holds[m][0] - S.st.holds[m][0], dy = c.holds[m][1] - S.st.holds[m][1]; return Math.abs(dx) >= Math.abs(dy) ? (dx < -12 ? 'L' : dx > 12 ? 'R' : '') : (dy < -12 ? 'U' : dy > 12 ? 'D' : '') };
+      const inD = S.cand.filter(c => dom(c) === D), m2 = inD.length ? Math.max(...inD.map(sc)) : 0; void mx;
+      const pool = inD.length ? inD.filter(c => sc(c) >= m2 - 8) : (ar.length ? ar : S.cand); const c = pool[Math.floor(rnd() * pool.length)], h = c.holds[c.moved[0]];
+      const [px, py] = toScreen(h[0], h[1]); cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true, clientX: px, clientY: py }));
+      done++; minx = Math.min(minx, S.st.off[0]); maxx = Math.max(maxx, S.st.off[0]); miny = Math.min(miny, S.st.off[1]) }, 450) } }
   // 12-30 검수용 (주소에 ?auto=왼쪽0·오른쪽1·위2 순서, 예: ?auto=0:40,1:80): 화면이 스스로 화살표 쪽 홀드를 눌러 가며, 걸린 시간·막힌 횟수를 제목에 적는다. 보통 화면에는 없음
   { const q = new URLSearchParams(location.search).get('auto'); if (q) { const plan = q.split(',').map(p => p.split(':').map(Number)); let done = 0, empty = 0, minx = 0, maxx = 0, miny = 0;
     setInterval(() => { if (!S || busy || S.anim || (S.tween && S.tween.a < 1)) return; let acc = 0, K = -1; for (const [k, n] of plan) { acc += n; if (done < acc) { K = k; break } }
