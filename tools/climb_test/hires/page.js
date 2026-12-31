@@ -191,7 +191,7 @@
       const idle = !busy && !planning && !(S.tween && S.tween.a < 1) && !S.anim && !(S.settle && t < S.settle + SETTLE_MS);
       if (idle && plan.length) { if (!S.nextAt) S.nextAt = t + 60; else if (t >= S.nextAt) { S.nextAt = 0; pick(plan.shift()); if (!plan.length) S.arrive = true } }
       if (idle && !plan.length && S.arrive) { S.arrive = false; S.target = null }
-      const tgt = [S.st.off[0] + Dr.PEL[0], S.st.off[1] + Dr.PEL[1] - 40];
+      const tgt = [S.st.off[0] + Dr.PEL[0], S.st.off[1] + Dr.PEL[1] - (window.CLIMB_DEMO ? -30 : 40)];   // 12-31 시안: 발까지 다 보이게 조금 아래
       S.cam[0] += (tgt[0] - S.cam[0]) * Math.min(1, dt / 300); S.cam[1] += (tgt[1] - S.cam[1]) * Math.min(1, dt / 300);
       let D = S;
       if (S.anim) {
