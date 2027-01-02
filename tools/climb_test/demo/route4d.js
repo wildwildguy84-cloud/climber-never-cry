@@ -14,7 +14,7 @@ let n=0; const st0=process.env.STARTF? (()=>{ const o=JSON.parse(fs.readFileSync
 while(open.length&&n<NODES){ open.sort((a,b)=>kf(a.st)-kf(b.st)+(rnd()-.5)*6); const cur=open.shift(); n++;
  if(kf(cur.st)<kf(best.st)) best=cur; if(UP? -cur.st.off[1]>=GOAL : dir*cur.st.off[0]>=GOAL){best=cur;break}
  const W=base.concat(cur.add); C.setFixed(false); const g=C.steps({...cur.st,past:[]},W); C.setFixed(true);
- const LABS=process.env.LABS?process.env.LABS.split(','):null; const labOk=c=>!LABS||LABS.includes(C.label(c.pose)||'');
+ const LABS=process.env.LABS?process.env.LABS.split(','):null; const PRE=process.env.POSERE?new RegExp(process.env.POSERE):null; const labOk=c=>(!LABS||LABS.includes(C.label(c.pose)||''))&&(!PRE||PRE.test(c.pose));
  const mono=c=>{ if(!labOk(c)) return false; if(!process.env.MONO) return true; const m=c.moved[0], dx=c.holds[m][0]-cur.st.holds[m][0], dy=c.holds[m][1]-cur.st.holds[m][1]; return UP? (dy<=-10&&Math.abs(dx)<=Math.abs(dy)*(+(process.env.MK||1.2))) : (process.env.SM==="2"? dir*dx>=-12 : (dir*dx>12 || (Math.abs(dx)<=12&&Math.abs(dy)<=12))) };
  const kids=[]; for(const c of R(cur.st,W)) if(mono(c)) kids.push({c,add:cur.add});
  for(const c of g){ const nh=[]; let ok=true; for(const m of c.moved){const h=c.holds[m]; if(!W.some(q=>hyp(q[0]-h[0],q[1]-h[1])<1)){ if(!W.every(q=>FARS(q[0]-h[0],q[1]-h[1])>=1)) ok=false; nh.push(h)}} if(!ok||!nh.length) continue;
